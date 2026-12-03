@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Passphrase Forge - Multilingual Passphrase Generator</title>
+<style>
+:root{--bg:#f5f3fa;--card:#fff;--ink:#262033;--muted:#6b7280;--accent:#6d28d9;--accent-soft:#efe7fb;--line:#e6e2ef}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Segoe UI",Tahoma,Arial,sans-serif;background:var(--bg);color:var(--ink);line-height:1.6}
+header{background:var(--accent);color:#fff;padding:14px 20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
+header h1{font-size:19px}
+select.lang-pick{padding:8px 12px;border-radius:20px;border:none;font-weight:700;font-size:13px;cursor:pointer;color:var(--accent);width:auto;max-width:220px}
+main{max-width:760px;margin:20px auto;padding:0 16px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:18px}
+label{font-size:13px;font-weight:600;color:#3f3b52;display:block;margin:12px 0 4px}
+select,input[type=text]{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;font-size:14px;font-family:inherit;background:#fff}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:600px){.row{grid-template-columns:1fr}}
+input[type=range]{width:100%}
+.checks{display:flex;gap:18px;flex-wrap:wrap;margin-top:12px}
+.checks label{display:flex;align-items:center;gap:6px;margin:0;font-weight:500}
+.btn{border:none;border-radius:8px;padding:12px 18px;font-size:15px;font-weight:700;cursor:pointer;background:var(--accent);color:#fff;width:100%;margin-top:16px}
+.result{background:var(--accent-soft);border:2px dashed var(--accent);border-radius:12px;padding:20px;text-align:center;font-size:22px;font-weight:700;word-break:break-all;min-height:70px;display:flex;align-items:center;justify-content:center;margin-top:16px}
+.meter{height:10px;border-radius:6px;background:#eceaf2;margin-top:12px;overflow:hidden}
+.meter div{height:100%;border-radius:6px;transition:width .3s}
+.meta{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-top:6px;flex-wrap:wrap;gap:6px}
+.copy-btn{width:100%;margin-top:12px;background:#fff;color:var(--accent);border:2px solid var(--accent)}
+.note{font-size:12px;color:var(--muted);margin-top:14px}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="t_title"></h1>
+  <select class="lang-pick" id="langPick" onchange="setLang(this.value)"></select>
+</header>
+<main>
+  <div class="panel">
+    <div class="row">
+      <div><label id="t_wordlist"></label><select id="wordlist"></select></div>
+      <div><label id="t_sep"></label><select id="sep">
+        <option value="-">-</option><option value=" ">(space)</option><option value=".">.</option><option value="_">_</option><option value="">(none)</option>
+      </select></div>
+    </div>
+    <label><span id="t_words"></span>: <b id="wcountVal">8</b></label>
+    <input type="range" id="wcount" min="3" max="10" value="8" oninput="document.getElementById('wcountVal').textContent=this.value">
+    <div class="checks">
+      <label><input type="checkbox" id="cap"> <span id="t_cap"></span></label>
+      <label><input type="checkbox" id="num" checked> <span id="t_num"></span></label>
+    </div>
+    <button class="btn" id="t_gen" onclick="gen()"></button>
+    <div class="result" id="out">…</div>
+    <div class="meter"><div id="meterFill"></div></div>
+    <div class="meta"><span id="entropyTxt"></span><span id="strengthTxt"></span></div>
+    <button class="btn copy-btn" id="t_copy" onclick="copyOut()"></button>
+    <p class="note" id="strengthNoteTxt"></p>
+    <p class="note" id="t_note"></p>
+  </div>
+</main>
+<footer id="t_footer"></footer>
+<script>
+const LANGS={en:'English',ar:'العربية',fr:'Français',es:'Español',tr:'Türkçe',ur:'اردو',id:'Indonesia',hi:'हिन्दी'};
+const RTL=['ar','ur'];
+const WL={
+en:['anchor','apple','arrow','autumn','bamboo','beach','berry','bird','blanket','blossom','bottle','breeze','bridge','brook','candle','canyon','castle','cedar','cherry','cloud','clover','coffee','comet','copper','coral','cricket','crystal','daisy','dawn','desert','dolphin','dragon','ember','falcon','feather','fern','flame','forest','frost','garden','ginger','glacier','golden','harbor','hazel','heron','honey','island','ivory','jasmine','juniper','kitten','ladder','lagoon','lantern','lemon','lily','linden','lotus','lunar','maple','marble','meadow','melon','mint','mirror','misty','monsoon','morning','mossy','nectar','north','oaken','ocean','olive','orange','orchid','otter','paddle','palm','paper','pearl','pebble','pepper','pine','planet','plum','polar','poppy','prairie','quail','quartz','rabbit','rain','raven','reed','river','robin','rocket','rose','saddle','saffron','sage','salmon','sand','shadow','silver','solar','sparrow','spring','star','stone','storm','summer','sunset','thunder','tiger','timber','topaz','tulip','turtle','twilight','valley','velvet','violet','walnut','wander','willow','winter','yellow','zephyr'],
+ar:['قمر','شمس','بحر','جبل','نهر','ورد','نخلة','صحراء','غيم','مطر','ربيع','خريف','شتاء','نجمة','فجر','غروب','شاطئ','موج','رمل','واحة','زيتون','تين','عنب','تمر','عسل','خبز','ملح','قهوة','شاي','سكر','ليمون','برتقال','تفاح','موز','فراولة','رمان','خوخ','سمك','طير','عصفور','نسر','صقر','حمامة','فراشة','نحلة','غزال','أرنب','ثعلب','أسد','نمر','فيل','جمل','حصان','غابة','شجرة','غصن','ورقة','زهرة','ياسمين','نعناع','ريحان','زعفران','قرفة','زنجبيل','بيت','باب','نافذة','سقف','جدار','حديقة','طريق','جسر','سوق','كتاب','قلم','حبر','دفتر','هاتف','ساعة','مصباح','شمعة','نار','ماء','هواء','ذهب','فضة','نحاس','حديد','قطن','حرير','صوف','خشب','حجر','رخام','زجاج','لؤلؤ','مرجان'],
+fr:['abeille','amour','ancre','arbre','argent','aube','automne','baleine','bateau','berger','bois','bonheur','bougie','braise','brise','brume','cafe','cascade','cerise','champ','chant','chateau','chemin','ciel','citron','clair','colline','corail','coteau','danse','dauphin','demain','desert','dune','eclat','ecole','ete','etoile','faucon','fenetre','feuille','fleur','foret','fromage','fruit','givre','glace','grain','herbe','hiver','ile','jardin','jaune','jeune','lac','lampe','lapin','lumiere','lune','maison','marche','matin','mer','montagne','moulin','neige','nuage','ocean','oiseau','olive','orange','orage','papillon','parfum','peche','perle','plage','pluie','pomme','pont','prairie','printemps','riviere','rose','ruisseau','sable','saison','sapin','savon','soleil','source','tempete','terre','tulipe','vague','vallee','vent','verger','vigne','violet','voyage'],
+es:['abeja','amigo','ancla','arbol','arena','aurora','azul','barco','bosque','brisa','cafe','camino','campo','cancion','casa','cascada','cielo','colina','cometa','corazon','coral','cristal','delfin','desierto','duna','escuela','estrella','faro','feliz','flor','fuente','fruta','gato','glaciar','hoja','huerto','invierno','isla','jardin','laguna','lampara','lapiz','limon','lluvia','luna','luz','madera','manzana','mar','melon','mesa','miel','naranja','nieve','nube','oceano','olivo','otono','pajaro','palmera','papel','perla','piedra','playa','pluma','primavera','puente','puerta','rio','roca','rosa','ruta','sabana','sal','sol','sombra','tormenta','trigo','valle','ventana','verano','viaje','viento','violeta','volcan','zafiro','zapato','montana','manana'],
+tr:['aksam','alev','armut','ayda','bahar','bahce','balik','bardak','basak','bulut','cicek','cinar','deniz','dere','dost','dunya','elma','erik','evren','fener','gece','gokyuzu','gul','gunes','haber','hafta','irmak','isik','incir','kalp','kar','kavak','kelebek','kiyi','kitap','kopru','kumsal','lale','liman','marti','masa','mehtap','mese','meyve','nehir','okyanus','orman','pazar','ruzgar','sabah','sahil','sari','selvi','serin','sevgi','sonbahar','sumbul','safak','selale','simsek','tarla','toprak','turna','umut','vadi','yasemin','yaz','yelken','yildiz','yonca','yuva','zaman','zeytin','inci','doga'],
+ur:['آفتاب','آسمان','بادل','بہار','بارش','برف','باغ','کتاب','قلم','دریا','درخت','ستارہ','سمندر','سورج','چاند','چراغ','گلاب','پھول','پرندہ','مچھلی','شمع','صبح','شام','طوفان','فرشتہ','فصل','موتی','مہتاب','پتھر','پل','راستہ','روشنی','سحر','ساحل','سکون','شکر','شہد','عطر','قہوہ','میلہ','پانی','ہوا','خاک','زمین','زیتون','انگور','انار','خوبانی','آم','کیلا','سیب','لیموں','وادی','صحرا','مسجد','مدرسہ','گھر','دروازہ','کھڑکی','دیوار','چھت','کاغذ','سیاہی','دفتر','بجلی','چمن','پنکھا','موسم','جھیل','پہاڑ','در','نخل','مرغزار'],
+id:['angin','anjing','apel','arus','awan','ayam','bambu','bintang','bukit','bulan','bunga','burung','cahaya','candi','coklat','daun','danau','dermaga','desa','embun','gading','gunung','hujan','hutan','intan','jalan','jamur','jeruk','karang','kelapa','kembang','kertas','kota','langit','laut','lebah','madu','malam','mangga','melati','merpati','musim','nelayan','ombak','pagi','pantai','pasir','pelangi','padi','pinus','pulau','ranting','rumput','samudra','sawah','sejuk','senja','serangga','sungai','tanah','teluk','tembok','terang','teratai','udara','wangi','purnama','siang','perahu','pelita','kupu','matahari'],
+hi:['आम','आकाश','अमृत','कमल','किताब','कोयल','गंगा','घर','चाँद','चमन','छाता','जल','झरना','तारा','दीपक','नदी','नीला','पर्वत','पहाड़','पक्षी','पानी','पुल','फूल','बादल','बारिश','बहार','मधुर','मंदिर','मोती','मौसम','यात्रा','रात','रेत','रोशनी','वर्षा','वसंत','वादी','विद्या','शांति','सरिता','सागर','सुबह','सूरज','सेतु','सोना','हरित','हवा','हीरा','इमली','कपास','केसर','चंदन','नारियल','धरती','पर्व','पंछी','बगीचा','मिट्टी','दीप','चाँदनी','पतंग','झील','नाव','सुगंध']
+};
+const EXTRA={
+en:['acorn','amber','archer','aspen','auburn','basil','beacon','bison','bobcat','bonnet','boulder','buckle','burrow','cactus','camber','canoe','cardinal','cascade','catkin','cavern','cinder','cirrus','cobalt','cobweb','compass'],
+ar:['برق','رعد','سراب','كثيب','جرف','هضبة','سيل','غدير','عين','شلال','كهف','مغارة','نبع','ضباب','ندى','سديم','مجرة','كوكب','فلك','مدار','برج','قوس','سهم','ترس','درع','سيف','رمح','تاج','عرش','قصر','منارة','سفينة','قارب','مجداف','شراع','مرساة','بوصلة','خريطة','كنز','جوهرة','ياقوت','زمرد','عقيق','كهرمان','مسك','كافور','عنبر','لوز','فستق','صنوبر','جوز','غراب','بومة','صدف','محارة'],
+fr:['abri','agneau','aigle','alpage','amande','ancolie','anneau','auberge','aurore','balise','banquise','berge','bleuet','bouleau','bruyere','cadran','calanque','chamois','charme','chaumiere','chene','clairiere','clocher','colombe','combe','corbeau','cresson','criquet','cypres','daguet','dais','digue','doline','ecureuil','eglantine','emeraude','ermine','etang','falaise','fermette','flocon','fontaine','fourmi','fraisier','futaie','galets','glycine','grelet','hermine','musette'],
+es:['abrigo','aguila','alamo','albahaca','aldea','almendra','altura','amapola','arroyo','arrecife','ardilla','avellano','bahia','baliza','barranco','buganvilla','cabana','cala','caldera','campana','cana','caoba','cardo','cascabel','castano','cebada','centeno','cerradura','chumbera','cima','clavel','colmena','conejo','cordillera','corcho','cresta','cuenca','cumbre','encina','espiga','espuela','estero','falda','farallon','flamenco','fosforo','fresa','galeon','golondrina','gruta','haya','herradura','higuera','jacaranda','jilguero','laurel'],
+tr:['ada','agac','akasya','alabalik','alic','altin','ardic','asma','atmaca','avuc','ayva','badem','balikci','baykus','bazalt','begonvil','belde','berrak','bezelye','bozkir','bogurtlen','bugday','ceviz','cigir','cakil','cali','cayir','cevirge','celtik','cakir','damla','defne','demet','doruk','ekin','erguvan','eylul','funda','gelincik','golet','gurbet','halic','hasat','ibrik','igne','ilkyaz','istiridye','kantar','karanfil','karpuz','kasimpati','keciboynuzu','kekik','kenger','kirlangic','kiraz','kizilcik','koyu','kule','kusburnu','ladin','mahlep','meltem','menekse','mercan','mil','mola','nane','nergis','nilufer','okaliptus','ongun','ordek','oyuk','palamut','patika'],
+ur:['آبشار','آتش','آرزو','آسودگی','آہنگ','ابرو','ارغوانی','افق','افسوس','بادشاہ','بازار','باغبان','بجری','بکرا','بلبل','بنفشہ','بھاپ','تاج','تالاب','ترازو','ترنم','تندور','توتا','ثانیہ','جنت','جوہر','جھاڑو','جھولنا','چابی','چمگادڑ','چیخ','خیمہ','ذرا','رحمت','ریت','روٹی','زخم','زرد','ساز','سنگ','سینگ','سہارا','شان','شتاب','شفق','شعلہ','ضرورت','طراوت','ظلمت','عاجز','عروس','غلاف','قصبہ','قندیل','قفس','کاروان','کہکشاں','گدو','گرم','گری','گز','گلبدن','گھاس','گھڑی','لاجورد','لالٹین','لہر','ماتم','محبت','مسکن','مٹی','نغمہ','نیلم','نیلوفر','ہار','ہاتھی','ہیا','یاس','یکتا','یادگار','پردیس','پلک','کلی'],
+id:['adat','agas','akar','alang','alun','amarah','ambon','ampas','anai','andong','angkasa','angkuh','anyaman','arak','arang','asam','asri','bagas','balang','balok','bangkai','bara','batu','baur','bayam','belimbing','belukar','benalu','bencah','bendo','beranda','berani','besi','betis','biawak','biduk','biji','biku','bilah','bintik','birai','bocor','bonceng','buah','buana','bubu','bucu','budi','buku','bulir','bulu','bundar','buncit','busur','butir','cengkeram','ceruk','cumbu','dahan','damar','dandang','dawai','dayung','debu','dedaunan','delima','demang','dendang','deras','deriji','desir','dewata','dini','doa','dulang','duren'],
+hi:['अंगूर','अंगूठी','अखबार','अग्नि','अठखेली','अनार','अनाज','अभ्र','अम्बर','अरण्य','आँच','आग','आज़ादी','आडू','आभा','आयत','इंद्रधनुष','इलाईची','ईंट','उजाला','उड़ान','उन्नत','ऊंट','ऋतु','एहसास','ओस','ओर','ककड़ी','कचनार','कटोरा','कदम','कनख','करवत','कलम','कलश','कागज़','काजल','किनारा','किसान','कुंड','कुम्हार','कूलर','कौआ','खजूर','खटिया','खड्ग','खयाल','खिरकी','खुशबू','खेत','खोज','गजरा','गठरी','गद्दी','गायन','गुब्बारे','गुलमोहर','गेरू','गोद','घड़ी','घास','घुमक्कड़','घेरा','चक्र','चट्टान','चमचम','चाँदी','चाबी','चिंगारी','चूना','छतरी','छलछल','छाया','जगह','जहाज़','जाड़ा','जुगनू','झाड़ू','झोंका','टपकना','ठंडक','डगर','ढलान','तरंग','ताल','तितली','तीर']
+};
+Object.keys(EXTRA).forEach(k=>WL[k]=WL[k].concat(EXTRA[k]));
+
+const I={
+ title:{en:'Passphrase Forge',ar:'مُصيغ كلمات المرور',fr:'Forge de phrases de passe',es:'Forja de frases de contraseña',tr:'Parola Dökümhanesi',ur:'پاس فریز فورج',id:'Tempa Frasa Sandi',hi:'पासफ्रेज़ फोर्ज'},
+ wordlist:{en:'Wordlist language',ar:'لغة قائمة الكلمات',fr:'Langue de la liste',es:'Idioma de la lista',tr:'Kelime listesi dili',ur:'لفظ فہرست کی زبان',id:'Bahasa daftar kata',hi:'शब्द सूची की भाषा'},
+ sep:{en:'Separator',ar:'الفاصل',fr:'Séparateur',es:'Separador',tr:'Ayraç',ur:'جداکار',id:'Pemisah',hi:'विभाजक'},
+ words:{en:'Number of words',ar:'عدد الكلمات',fr:'Nombre de mots',es:'Número de palabras',tr:'Kelime sayısı',ur:'الفاظ کی تعداد',id:'Jumlah kata',hi:'शब्दों की संख्या'},
+ cap:{en:'Capitalize words',ar:'تكبير أول حرف',fr:'Mettre une majuscule',es:'Capitalizar palabras',tr:'Kelimeleri büyük başlat',ur:'پہلا حرف بڑا کریں',id:'Huruf kapital awal',hi:'शब्दों को कैपिटल करें'},
+ num:{en:'Add a number',ar:'أضف رقمًا',fr:'Ajouter un chiffre',es:'Añadir un número',tr:'Sayı ekle',ur:'نمبر شامل کریں',id:'Tambah angka',hi:'संख्या जोड़ें'},
+ gen:{en:'Generate passphrase',ar:'ولّد عبارة مرور',fr:'Générer une phrase de passe',es:'Generar frase de contraseña',tr:'Parola oluştur',ur:'پاس فریز بنائیں',id:'Buat frasa sandi',hi:'पासफ्रेज़ बनाएं'},
+ copy:{en:'Copy',ar:'نسخ',fr:'Copier',es:'Copiar',tr:'Kopyala',ur:'نقل کریں',id:'Salin',hi:'कॉपी करें'},
+ copied:{en:'Copied!',ar:'تم النسخ!',fr:'Copié !',es:'¡Copiado!',tr:'Kopyalandı!',ur:'نقل ہو گیا!',id:'Tersalin!',hi:'कॉपी हो गया!'},
+ entropy:{en:'Entropy',ar:'العشوائية',fr:'Entropie',es:'Entropía',tr:'Entropi',ur:'انٹروپی',id:'Entropi',hi:'एन्ट्रोपी'},
+ bits:{en:'bits',ar:'بت',fr:'bits',es:'bits',tr:'bit',ur:'بٹس',id:'bit',hi:'बिट'},
+ weak:{en:'Weak - add more words',ar:'ضعيفة - أضف كلمات',fr:'Faible - ajoutez des mots',es:'Débil - añade más palabras',tr:'Zayıf - kelime ekleyin',ur:'کمزور - مزید الفاظ شامل کریں',id:'Lemah - tambah kata',hi:'कमज़ोर - और शब्द जोड़ें'},
+ fair:{en:'Fair',ar:'مقبولة',fr:'Correct',es:'Aceptable',tr:'Orta',ur:'قابل قبول',id:'Cukup',hi:'ठीक'},
+ strong:{en:'Strong',ar:'قوية',fr:'Fort',es:'Fuerte',tr:'Güçlü',ur:'مضبوط',id:'Kuat',hi:'मज़बूत'},
+ excellent:{en:'Excellent',ar:'ممتازة',fr:'Excellent',es:'Excelente',tr:'Mükemmel',ur:'بہترین',id:'Sangat kuat',hi:'उत्कृष्ट'},
+ strengthNote:{en:'Strength depends mainly on the number of words: more words means a stronger passphrase.',ar:'القوة تعتمد أساسًا على عدد الكلمات: كلما زادت الكلمات كانت العبارة أقوى.',fr:'La force dépend surtout du nombre de mots : plus de mots, phrase plus forte.',es:'La fuerza depende sobre todo del número de palabras: más palabras, frase más fuerte.',tr:'Güç esas olarak kelime sayısına bağlıdır: daha fazla kelime, daha güçlü parola.',ur:'مضبوطی بنیادی طور پر الفاظ کی تعداد پر منحصر ہے: زیادہ الفاظ، مضبوط پاس فریز۔',id:'Kekuatan terutama tergantung pada jumlah kata: lebih banyak kata, frasa sandi lebih kuat.',hi:'मज़बूती मुख्य रूप से शब्दों की संख्या पर निर्भर है: ज़्यादा शब्द, मज़बूत पासफ्रेज़।'},
+ note:{en:'Everything runs offline in your browser using cryptographic randomness. Nothing is stored or sent anywhere.',ar:'كل شيء يعمل دون اتصال في متصفحك بعشوائية تشفيرية. لا يُحفظ أو يُرسل أي شيء.',fr:'Tout fonctionne hors ligne dans votre navigateur avec un aléatoire cryptographique. Rien n\'est stocké ni envoyé.',es:'Todo funciona sin conexión en tu navegador con aleatoriedad criptográfica. Nada se guarda ni se envía.',tr:'Her şey tarayıcınızda çevrimdışı çalışır, kriptografik rastgelelik kullanır. Hiçbir şey saklanmaz veya gönderilmez.',ur:'سب کچھ آپ کے براؤزر میں آف لائن چلتا ہے، خفیہ کاری والے بے ترتیب اعداد کے ساتھ۔ کچھ محفوظ یا بھیجا نہیں جاتا۔',id:'Semua berjalan luring di browser Anda dengan keacakan kriptografis. Tidak ada yang disimpan atau dikirim.',hi:'सब कुछ आपके ब्राउज़र में ऑफ़लाइन चलता है, क्रिप्टोग्राफ़िक यादृच्छिकता के साथ। कुछ भी संग्रहीत या भेजा नहीं जाता।'},
+ footer:{en:'A free tool by Arab Markets - your data stays in your browser',ar:'أداة مجانية من أسواق العرب - بياناتك تبقى في متصفحك',fr:'Un outil gratuit d\'Arab Markets - vos données restent dans votre navigateur',es:'Una herramienta gratuita de Arab Markets - tus datos permanecen en tu navegador',tr:'Arab Markets\'tan ücretsiz bir araç - verileriniz tarayıcınızda kalır',ur:'عرب مارکیٹس کا مفت ٹول - آپ کا ڈیٹا آپ کے براؤزر میں رہتا ہے',id:'Alat gratis dari Arab Markets - data Anda tetap di browser Anda',hi:'Arab Markets का मुफ़्त टूल - आपका डेटा आपके ब्राउज़र में रहता है'}
+};
+let lang='en';
+function t(k){return I[k][lang]||I[k].en;}
+function setLang(l){
+  lang=l;
+  document.getElementById('langPick').value=l;
+  document.documentElement.lang=l;
+  document.documentElement.dir=RTL.includes(l)?'rtl':'ltr';
+  ['title','wordlist','sep','words','cap','num','gen','copy','note','footer'].forEach(k=>{
+    const el=document.getElementById('t_'+k); if(el) el.textContent=t(k);
+  });
+  document.getElementById('strengthNoteTxt').textContent=t('strengthNote');
+}
+function rnd(n){ // unbiased random in [0,n)
+  const max=Math.floor(4294967296/n)*n; const a=new Uint32Array(1);
+  do{ crypto.getRandomValues(a); }while(a[0]>=max);
+  return a[0]%n;
+}
+function gen(){
+  const wlKey=document.getElementById('wordlist').value;
+  const list=WL[wlKey];
+  const n=parseInt(document.getElementById('wcount').value);
+  const sep=document.getElementById('sep').value;
+  const cap=document.getElementById('cap').checked;
+  const addnum=document.getElementById('num').checked;
+  let words=[];
+  for(let i=0;i<n;i++){
+    let w=list[rnd(list.length)];
+    if(cap && /^[a-z]/.test(w)) w=w[0].toUpperCase()+w.slice(1);
+    words.push(w);
+  }
+  let phrase=words.join(sep);
+  if(addnum) phrase+=(sep===''?'':sep)+rnd(100);
+  document.getElementById('out').textContent=phrase;
+  const bits=n*Math.log2(list.length)+(addnum?Math.log2(100):0);
+  document.getElementById('entropyTxt').textContent=t('entropy')+': '+bits.toFixed(1)+' '+t('bits');
+  let s,c;
+  if(bits<50){s=t('weak');c='#dc2626';}
+  else if(bits<64){s=t('fair');c='#d97706';}
+  else if(bits<85){s=t('strong');c='#059669';}
+  else{s=t('excellent');c='#1d4ed8';}
+  document.getElementById('strengthTxt').textContent=s;
+  document.getElementById('strengthTxt').style.color=c;
+  document.getElementById('meterFill').style.width=Math.min(100,bits/100*100)+'%';
+  document.getElementById('meterFill').style.background=c;
+}
+function copyOut(){
+  const txt=document.getElementById('out').textContent;
+  const btn=document.getElementById('t_copy');
+  const done=()=>{btn.textContent=t('copied');setTimeout(()=>btn.textContent=t('copy'),1500);};
+  if(navigator.clipboard){ navigator.clipboard.writeText(txt).then(done).catch(done); } else done();
+}
+function init(){
+  const lp=document.getElementById('langPick');
+  Object.entries(LANGS).forEach(([k,v])=>{const o=document.createElement('option');o.value=k;o.textContent=v;lp.appendChild(o);});
+  lp.value='en';
+  const wl=document.getElementById('wordlist');
+  Object.keys(WL).forEach(k=>{const o=document.createElement('option');o.value=k;o.textContent=LANGS[k];wl.appendChild(o);});
+  wl.value='en';
+  setLang('en');
+  gen();
+}
+init();
+</script>
+</body>
+</html>
