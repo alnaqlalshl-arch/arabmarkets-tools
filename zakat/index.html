@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Zakat Calculator</title>
+<meta name="description" content="Free zakat calculator for cash-type wealth: 2.5% when above nisab for a lunar year.">
+<style>
+  :root{--navy:#0f2444;--orange:#f97316;--bg:#f6f7fb;--card:#ffffff;--ink:#1c2733;--muted:#6b7684;}
+  *{box-sizing:border-box;margin:0;padding:0;font-family:'Segoe UI',Tahoma,Arial,sans-serif;}
+  body{background:var(--bg);color:var(--ink);min-height:100vh;}
+  header{background:var(--navy);color:#fff;padding:18px 20px;text-align:center;position:relative;}
+  header h1{font-size:1.25rem;font-weight:700;padding:0 70px;}
+  header p{font-size:.85rem;opacity:.85;margin-top:4px;}
+  .lang-pick{position:absolute;top:14px;inset-inline-end:14px;background:var(--orange);color:#fff;border:none;border-radius:20px;padding:6px 12px;font-size:.8rem;cursor:pointer;font-weight:700;}
+  main{max-width:520px;margin:0 auto;padding:20px 16px 40px;}
+  .card{background:var(--card);border-radius:16px;padding:20px;box-shadow:0 2px 10px rgba(15,36,68,.07);margin-bottom:16px;}
+  label{display:block;font-size:.9rem;font-weight:600;margin:14px 0 6px;}
+  .hint{display:block;font-size:.78rem;color:var(--muted);font-weight:400;margin-top:2px;}
+  .row{display:flex;gap:10px;align-items:center;}
+  input[type=number]{flex:1;padding:12px;border:1.5px solid #d7dce4;border-radius:10px;font-size:1rem;direction:ltr;text-align:center;}
+  input[type=number]:focus{outline:none;border-color:var(--orange);}
+  select{padding:12px;border:1.5px solid #d7dce4;border-radius:10px;font-size:.95rem;background:#fff;cursor:pointer;flex:1;}
+  button.calc{width:100%;margin-top:18px;background:var(--orange);color:#fff;border:none;border-radius:12px;padding:14px;font-size:1.05rem;font-weight:700;cursor:pointer;}
+  button.calc:active{transform:scale(.98);}
+  .nisab-note{font-size:.8rem;color:var(--muted);background:#f0f4fa;border-radius:10px;padding:10px;margin-top:10px;line-height:1.6;}
+  #result{display:none;}
+  #result.show{display:block;}
+  .big{font-size:1.6rem;font-weight:800;color:#15803d;text-align:center;margin-bottom:4px;direction:ltr;}
+  .big.zero{color:var(--muted);}
+  .rate-label{text-align:center;color:var(--muted);font-size:.9rem;margin-bottom:14px;}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .box{background:#fff4ec;border:1.5px dashed var(--orange);border-radius:12px;padding:12px;text-align:center;}
+  .box b{display:block;font-size:1.05rem;color:var(--navy);direction:ltr;}
+  .box span{font-size:.78rem;color:var(--muted);}
+  .note{font-size:.82rem;color:var(--muted);margin-top:12px;line-height:1.7;}
+  .shop{display:block;margin-top:14px;background:var(--navy);color:#fff;text-align:center;text-decoration:none;border-radius:12px;padding:13px;font-weight:700;font-size:.95rem;}
+  .err{color:#b45309;font-weight:600;text-align:center;margin-top:10px;display:none;}
+  footer{text-align:center;color:var(--muted);font-size:.78rem;padding:16px;line-height:1.8;}
+  footer a{color:var(--navy);text-decoration:none;font-weight:600;}
+</style>
+</head>
+<body>
+<header>
+  <select class="lang-pick" id="langPick" onchange="setLang(this.value)"></select>
+  <h1 id="t_title"></h1>
+  <p id="t_sub"></p>
+</header>
+<main>
+  <div class="card">
+    <label id="t_cur"></label>
+    <div class="row"><select id="cur"></select></div>
+
+    <label id="t_cash"></label>
+    <div class="row"><input type="number" id="cash" placeholder="20000" min="0"></div>
+
+    <label><span id="t_gold"></span><span class="hint" id="t_goldHint"></span></label>
+    <div class="row"><input type="number" id="gold" placeholder="0" min="0"></div>
+
+    <label><span id="t_trade"></span><span class="hint" id="t_tradeHint"></span></label>
+    <div class="row"><input type="number" id="trade" placeholder="0" min="0"></div>
+
+    <label id="t_owed"></label>
+    <div class="row"><input type="number" id="owed" placeholder="0" min="0"></div>
+
+    <label id="t_debt"></label>
+    <div class="row"><input type="number" id="debt" placeholder="0" min="0"></div>
+
+    <label><span id="t_gram"></span><span class="hint" id="t_gramHint"></span></label>
+    <div class="row"><input type="number" id="gram" placeholder="300" min="0"></div>
+    <div class="nisab-note" id="nisabNote"></div>
+
+    <button class="calc" onclick="calc()" id="t_calc"></button>
+    <div class="err" id="err"></div>
+  </div>
+
+  <div class="card" id="result">
+    <div class="rate-label" id="rVerdict"></div>
+    <div class="big" id="rZakat"></div>
+    <div class="grid">
+      <div class="box"><b id="rTotal"></b><span id="t_total"></span></div>
+      <div class="box"><b id="rNisab"></b><span id="t_nisab"></span></div>
+    </div>
+    <div class="note" id="t_note"></div>
+    <a class="shop" id="shopLink" href="https://arabmarkets.myeasyorders.com/pages/digital-products" target="_blank" rel="noopener"></a>
+  </div>
+</main>
+<footer>
+  <span id="t_footer"></span>
+  <a href="https://arabmarkets.myeasyorders.com/" target="_blank" rel="noopener">Arab Markets</a>
+</footer>
+<script>
+const LANGS=[["en","English"],["ar","العربية"],["fr","Français"],["es","Español"],["tr","Türkçe"],["ur","اردو"],["id","Indonesia"],["hi","हिन्दी"]];
+const RTL=["ar","ur"];
+const LOCALES={en:"en-US",ar:"ar-EG",fr:"fr-FR",es:"es-ES",tr:"tr-TR",ur:"ur-PK",id:"id-ID",hi:"hi-IN"};
+const CURS=["USD","EUR","GBP","SAR","AED","EGP","KWD","QAR","BHD","OMR","JOD","MAD","DZD","TND","TRY","INR","PKR","BDT","IDR","MYR","NGN","ZAR","CAD","AUD","JPY","CNY"];
+const I={
+en:{title:"Zakat Calculator",sub:"Zakat on cash-type wealth: 2.5% when above nisab for a lunar year",cur:"Currency",cash:"Cash and bank balances",gold:"Value of gold/silver kept for saving",goldHint:"For saving/investment, not worn jewelry per most scholars",trade:"Trade inventory value (if any)",tradeHint:"Your store stock at current selling price",owed:"Money owed to you, expected back",debt:"Debts you owe due soon (deducted)",gram:"Today's gold gram price (24k)",gramHint:"Search today's gold price from any trusted source and enter it in your currency",nisabNote:"Nisab = the value of 85 grams of gold. Enter the gram price and we compute the nisab for you.",calc:"Calculate Zakat",err:"Enter the gold gram price and at least one wealth amount",above:"Your wealth reached nisab. Zakat due (2.5%):",below:"Below nisab: no cash zakat is due",total:"Total zakatable wealth",nisab:"Nisab (85g of gold)",note:"Important: this tool covers <b>cash-type wealth</b> only, at 2.5% (one quarter of a tenth), when wealth reaches nisab and a full Hijri year passes. Other zakat categories (crops, livestock, rikaz) have different rules, and for your specific case consult a trusted scholar or official bodies. This is guidance, not a fatwa.",shop:"Our printable monthly money planner in the store",footer:"A free tool by "},
+ar:{title:"حاسبة الزكاة",sub:"زكاة الأموال النقدية: 2.5% إذا بلغت النصاب وحال عليها الحول",cur:"العملة",cash:"النقد وأرصدة الحسابات البنكية",gold:"قيمة الذهب أو الفضة المعد للادخار",goldHint:"المعدّ للادخار أو الزيادة، لا الحلي المستعمل عند جمهور العلماء",trade:"قيمة بضاعة التجارة (إن وجدت)",tradeHint:"بضاعة متجرك بسعر البيع الحالي",owed:"ديون لك عند الآخرين تُرجى إعادتها",debt:"ديون عليك مستحقة القريب (تُخصم)",gram:"سعر غرام الذهب اليوم (عيار 24)",gramHint:"ابحث «سعر الذهب اليوم» في أي مصدر موثوق وأدخل السعر بعملتك",nisabNote:"النصاب = قيمة 85 غرامًا من الذهب. أدخل سعر الغرام وسنحسب النصاب تلقائيًا.",calc:"احسب الزكاة",err:"أدخل سعر غرام الذهب ومبلغًا واحدًا على الأقل من أموالك",above:"مالك بلغ النصاب. الزكاة المستحقة (2.5%):",below:"مالك دون النصاب، فلا زكاة نقدية عليه",total:"إجمالي المال الزكوي",nisab:"النصاب (85 غرام ذهب)",note:"تنبيه مهم: هذه الأداة تحسب زكاة <b>الأموال النقدية</b> فقط بنسبة 2.5% (ربع العشر) إذا بلغ المال النصاب وحال عليه الحول الهجري. لأصناف الزكاة الأخرى (الزروع، بهيمة الأنعام، الركاز) أحكام مختلفة، ولحالتك الخاصة راجع عالمًا موثوقًا أو الجهات الرسمية. الحسبة هنا اجتهاد إرشادي وليست فتوى.",shop:"مخطط الشهر المالي القابل للطباعة في متجرنا",footer:"أداة مجانية من "},
+fr:{title:"Calculateur de Zakat",sub:"Zakat sur les biens monétaires : 2,5% au-delà du nisab pendant une année lunaire",cur:"Devise",cash:"Espèces et soldes bancaires",gold:"Valeur de l'or/argent gardé pour l'épargne",goldHint:"Pour l'épargne/investissement, pas les bijoux portés selon la majorité des savants",trade:"Valeur du stock commercial (le cas échéant)",tradeHint:"Votre stock au prix de vente actuel",owed:"Argent qui vous est dû, remboursement attendu",debt:"Dettes exigibles bientôt (déduites)",gram:"Prix du gramme d'or aujourd'hui (24k)",gramHint:"Cherchez le prix de l'or du jour dans une source fiable et entrez-le dans votre devise",nisabNote:"Nisab = la valeur de 85 grammes d'or. Entrez le prix du gramme et nous calculons le nisab.",calc:"Calculer la Zakat",err:"Entrez le prix du gramme d'or et au moins un montant",above:"Votre bien a atteint le nisab. Zakat due (2,5%) :",below:"Sous le nisab : pas de zakat monétaire due",total:"Total des biens imposables",nisab:"Nisab (85 g d'or)",note:"Important : cet outil ne concerne que les <b>biens monétaires</b>, à 2,5% (un quart de dixième), quand le bien atteint le nisab et qu'une année hégirienne complète s'écoule. Les autres catégories (récoltes, bétail, rikaz) ont des règles différentes ; pour votre cas, consultez un savant de confiance ou les instances officielles. Ceci est une orientation, pas une fatwa.",shop:"Notre planificateur financier mensuel imprimable dans la boutique",footer:"Un outil gratuit par "},
+es:{title:"Calculadora de Zakat",sub:"Zakat sobre bienes monetarios: 2,5% al superar el nisab por un año lunar",cur:"Moneda",cash:"Efectivo y saldos bancarios",gold:"Valor del oro/plata guardado para ahorro",goldHint:"Para ahorro/inversión, no joyas en uso según la mayoría de los eruditos",trade:"Valor del inventario comercial (si aplica)",tradeHint:"Tu stock al precio de venta actual",owed:"Dinero que te deben y esperas recuperar",debt:"Deudas tuyas exigibles pronto (se descuentan)",gram:"Precio del gramo de oro hoy (24k)",gramHint:"Busca el precio del oro de hoy en una fuente confiable e ingrésalo en tu moneda",nisabNote:"Nisab = el valor de 85 gramos de oro. Ingresa el precio del gramo y calculamos el nisab.",calc:"Calcular Zakat",err:"Ingresa el precio del gramo de oro y al menos un monto",above:"Tu riqueza alcanzó el nisab. Zakat debida (2,5%):",below:"Bajo el nisab: no hay zakat monetaria",total:"Total de bienes imponibles",nisab:"Nisab (85 g de oro)",note:"Importante: esta herramienta cubre solo <b>bienes monetarios</b>, al 2,5% (un cuarto de un décimo), cuando la riqueza alcanza el nisab y pasa un año hiyri completo. Otras categorías (cosechas, ganado, rikaz) tienen reglas distintas; para tu caso consulta a un erudito confiable o a los organismos oficiales. Esto es orientación, no una fatwa.",shop:"Nuestro planificador financiero mensual imprimible en la tienda",footer:"Una herramienta gratuita de "},
+tr:{title:"Zekât Hesaplayıcı",sub:"Nakit türü mallarda zekât: nisabı aşıp üzerinden bir kamerî yıl geçince %2,5",cur:"Para birimi",cash:"Nakit ve banka bakiyeleri",gold:"Birikim için tutulan altın/gümüş değeri",goldHint:"Âlimlerin çoğuna göre kullanılan takı değil, birikim/yatırım amaçlı olan",trade:"Ticari mal değeri (varsa)",tradeHint:"Mağazanızdaki stok, güncel satış fiyatıyla",owed:"Size borçlu olunan ve geri ödenmesi beklenen para",debt:"Yakında ödenecek borçlarınız (düşülür)",gram:"Bugünkü gram altın fiyatı (24 ayar)",gramHint:"Güvenilir bir kaynaktan güncel altın fiyatını bulup kendi para biriminizde girin",nisabNote:"Nisab = 85 gram altının değeri. Gram fiyatını girin, nisabı biz hesaplayalım.",calc:"Zekâtı Hesapla",err:"Gram altın fiyatını ve en az bir mal tutarını girin",above:"Malınız nisaba ulaştı. Gereken zekât (%2,5):",below:"Nisabın altında: nakit zekâtı gerekmez",total:"Toplam zekâta tabi mal",nisab:"Nisab (85 g altın)",note:"Önemli: bu araç yalnızca <b>nakit türü malları</b> kapsar; mal nisaba ulaşıp üzerinden tam bir hicrî yıl geçtiğinde %2,5 (ondaki birin çeyreği) alır. Diğer zekât türlerinin (ürünler, hayvanlar, rikaz) hükümleri farklıdır; kendi durumunuz için güvenilir bir âlime veya resmî kurumlara danışın. Bu bir yol göstermedir, fetva değildir.",shop:"Mağazamızdaki yazdırılabilir aylık bütçe planlayıcı",footer:"Ücretsiz araç: "},
+ur:{title:"زکوٰۃ کیلکولیٹر",sub:"نقد مال پر زکوٰۃ: نصاب سے زائد اور سال گزرنے پر 2.5%",cur:"کرنسی",cash:"نقدی اور بینک بیلنس",gold:"بچت کے لیے رکھے گئے سونے/چاندی کی مالیت",goldHint:"جمهور علما کے مطابق استعمال کا زیور نہیں، بچت/سرمایہ کاری والا",trade:"تجارتی مال کی مالیت (اگر ہو)",tradeHint:"آپ کی دکان کا اسٹاک موجودہ فروخت قیمت پر",owed:"دوسروں پر آپ کا قرض جس کی واپسی متوقع ہے",debt:"آپ پر جلد واجب الادا قرضے (منہا ہوں گے)",gram:"آج کا فی گرام سونے کا نرخ (24 قیراط)",gramHint:"کسی معتبر ذریعے سے آج کا سونے کا نرخ دیکھ کر اپنی کرنسی میں درج کریں",nisabNote:"نصاب = 85 گرام سونے کی مالیت۔ گرام کا نرخ درج کریں، ہم نصاب خود نکال دیں گے۔",calc:"زکوٰۃ نکالیں",err:"سونے کا فی گرام نرخ اور اپنی دولت کی کم از کم ایک رقم درج کریں",above:"آپ کا مال نصاب تک پہنچ گیا۔ واجب زکوٰۃ (2.5%):",below:"نصاب سے کم: نقد زکوٰۃ واجب نہیں",total:"کل زکوٰۃ کے قابل مال",nisab:"نصاب (85 گرام سونا)",note:"اہم: یہ ٹول صرف <b>نقد مال</b> کی زکوٰۃ نکالتا ہے، 2.5% (عشر کا ربع) اس وقت جب مال نصاب کو پہنچے اور پورا ہجری سال گزر جائے۔ دیگر اقسام (فصلیں، مویشی، رکاز) کے احکام مختلف ہیں؛ اپنی صورت کے لیے کسی معتبر عالم یا سرکاری اداروں سے رجوع کریں۔ یہ رہنمائی ہے، فتویٰ نہیں۔",shop:"ہمارے اسٹور میں پرنٹ کے قابل ماہانہ مالی پلانر",footer:"مفت ٹول از "},
+id:{title:"Kalkulator Zakat",sub:"Zakat harta uang: 2,5% bila mencapai nisab selama satu tahun hijriah",cur:"Mata uang",cash:"Uang tunai dan saldo bank",gold:"Nilai emas/perak yang disimpan untuk tabungan",goldHint:"Untuk tabungan/investasi, bukan perhiasan yang dipakai menurut jumhur ulama",trade:"Nilai barang dagangan (jika ada)",tradeHint:"Stok tokomu dengan harga jual saat ini",owed:"Uang yang diutangkan orang lain dan diharapkan kembali",debt:"Utangmu yang segera jatuh tempo (dikurangkan)",gram:"Harga emas per gram hari ini (24k)",gramHint:"Cari harga emas hari ini dari sumber tepercaya dan masukkan dalam mata uangmu",nisabNote:"Nisab = nilai 85 gram emas. Masukkan harga per gram dan kami hitung nisabnya.",calc:"Hitung Zakat",err:"Masukkan harga emas per gram dan minimal satu jumlah harta",above:"Hartamu mencapai nisab. Zakat yang wajib (2,5%):",below:"Di bawah nisab: tidak ada zakat uang",total:"Total harta yang wajib dizakati",nisab:"Nisab (85 g emas)",note:"Penting: alat ini hanya menghitung zakat <b>harta uang</b> sebesar 2,5% (seperempat dari sepersepuluh) bila harta mencapai nisab dan telah berlalu satu tahun hijriah penuh. Jenis zakat lain (panen, ternak, rikaz) punya aturan berbeda; untuk kasusmu, konsultasikan dengan ulama tepercaya atau lembaga resmi. Ini panduan, bukan fatwa.",shop:"Perencana keuangan bulanan cetak kami di toko",footer:"Alat gratis dari "},
+hi:{title:"ज़कात कैलकुलेटर",sub:"नकद-प्रकार की संपत्ति पर ज़कात: निसाब से अधिक और एक चंद्र वर्ष पूरा होने पर 2.5%",cur:"मुद्रा",cash:"नकद और बैंक बैलेंस",gold:"बचत के लिए रखे सोने/चांदी का मूल्य",goldHint:"ज्यादातर विद्वानों के अनुसार पहने गए गहने नहीं, बचत/निवेश के लिए रखा हुआ",trade:"व्यापारिक माल का मूल्य (यदि हो)",tradeHint:"आपकी दुकान का स्टॉक मौजूदा बिक्री मूल्य पर",owed:"दूसरों पर आपका उधार जिसकी वापसी की उम्मीद है",debt:"आप पर जल्द देय कर्ज़ (घटाया जाएगा)",gram:"आज का प्रति ग्राम सोने का भाव (24k)",gramHint:"किसी भरोसेमंद स्रोत से आज का सोने का भाव देखकर अपनी मुद्रा में डालें",nisabNote:"निसाब = 85 ग्राम सोने का मूल्य। प्रति ग्राम भाव डालें, हम निसाब निकाल देंगे।",calc:"ज़कात निकालें",err:"सोने का प्रति ग्राम भाव और अपनी संपत्ति की कम से कम एक राशि डालें",above:"आपकी संपत्ति निसाब तक पहुंच गई। देय ज़कात (2.5%):",below:"निसाब से कम: नकद ज़कात देय नहीं",total:"कुल ज़कात योग्य संपत्ति",nisab:"निसाब (85 ग्राम सोना)",note:"महत्वपूर्ण: यह टूल केवल <b>नकद-प्रकार की संपत्ति</b> की ज़कात निकालता है, 2.5% (दसवें का चौथाई) तब जब संपत्ति निसाब तक पहुंचे और पूरा हिजरी वर्ष बीत जाए। अन्य श्रेणियों (फसल, पशु, रिकाज़) के नियम अलग हैं; अपनी स्थिति के लिए किसी विश्वसनीय विद्वान या आधिकारिक निकाय से संपर्क करें। यह मार्गदर्शन है, फतवा नहीं।",shop:"हमारी दुकान में प्रिंट करने योग्य मासिक धन प्लानर",footer:"मुफ़्त टूल, "}
+};
+let lang="en";
+const $=id=>document.getElementById(id);
+function t(k){return (I[lang]&&I[lang][k])||I.en[k]||"";}
+function fmt(n,cur){
+  try{return new Intl.NumberFormat(LOCALES[lang]||"en-US",{maximumFractionDigits:2}).format(n)+" "+cur;}
+  catch(e){return n.toFixed(2)+" "+cur;}
+}
+function calc(){
+  const v=id=>parseFloat($(id).value)||0;
+  const gram=v("gram");
+  const total=v("cash")+v("gold")+v("trade")+v("owed")-v("debt");
+  const cur=$("cur").value;
+  const errEl=$("err");
+  if(!gram||total<=0){errEl.textContent=t("err");errEl.style.display="block";$("result").classList.remove("show");return;}
+  errEl.style.display="none";
+  const nisab=85*gram;
+  const above=total>=nisab;
+  const zakat=above?total*0.025:0;
+  $("rVerdict").textContent=above?t("above"):t("below");
+  const el=$("rZakat");
+  el.textContent=fmt(zakat,cur);
+  el.className="big"+(zakat>0?"":" zero");
+  $("rTotal").textContent=fmt(total,cur);
+  $("rNisab").textContent=fmt(nisab,cur);
+  $("result").classList.add("show");
+  $("result").scrollIntoView({behavior:"smooth",block:"nearest"});
+}
+function setLang(l){
+  if(!I[l])l="en";
+  lang=l;
+  document.documentElement.lang=l;
+  document.documentElement.dir=RTL.includes(l)?"rtl":"ltr";
+  $("langPick").value=l;
+  $("t_title").textContent=t("title");
+  $("t_sub").textContent=t("sub");
+  $("t_cur").textContent=t("cur");
+  $("t_cash").textContent=t("cash");
+  $("t_gold").textContent=t("gold");
+  $("t_goldHint").textContent=t("goldHint");
+  $("t_trade").textContent=t("trade");
+  $("t_tradeHint").textContent=t("tradeHint");
+  $("t_owed").textContent=t("owed");
+  $("t_debt").textContent=t("debt");
+  $("t_gram").textContent=t("gram");
+  $("t_gramHint").textContent=t("gramHint");
+  $("nisabNote").textContent=t("nisabNote");
+  $("t_calc").textContent=t("calc");
+  $("t_total").textContent=t("total");
+  $("t_nisab").textContent=t("nisab");
+  $("t_note").innerHTML=t("note");
+  $("shopLink").textContent=t("shop");
+  $("t_footer").textContent=t("footer");
+  if($("result").classList.contains("show"))calc();
+}
+function init(){
+  const sel=$("langPick");
+  LANGS.forEach(([c,n])=>{const o=document.createElement("option");o.value=c;o.textContent=n;sel.appendChild(o);});
+  const cur=$("cur");
+  CURS.forEach(c=>{const o=document.createElement("option");o.value=c;o.textContent=c;cur.appendChild(o);});
+  setLang("en");
+}
+init();
+</script>
+</body>
+</html>
