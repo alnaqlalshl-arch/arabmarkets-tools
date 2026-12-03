@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Freelance Rate Calculator</title>
+<meta name="description" content="Free tool to calculate your freelance rate from your income goal, costs and working hours.">
+<style>
+  :root{--navy:#0f2444;--orange:#f97316;--bg:#f6f7fb;--card:#ffffff;--ink:#1c2733;--muted:#6b7684;}
+  *{box-sizing:border-box;margin:0;padding:0;font-family:'Segoe UI',Tahoma,Arial,sans-serif;}
+  body{background:var(--bg);color:var(--ink);min-height:100vh;}
+  header{background:var(--navy);color:#fff;padding:18px 20px;text-align:center;position:relative;}
+  header h1{font-size:1.25rem;font-weight:700;padding:0 70px;}
+  header p{font-size:.85rem;opacity:.85;margin-top:4px;}
+  .lang-pick{position:absolute;top:14px;inset-inline-end:14px;background:var(--orange);color:#fff;border:none;border-radius:20px;padding:6px 12px;font-size:.8rem;cursor:pointer;font-weight:700;}
+  main{max-width:520px;margin:0 auto;padding:20px 16px 40px;}
+  .card{background:var(--card);border-radius:16px;padding:20px;box-shadow:0 2px 10px rgba(15,36,68,.07);margin-bottom:16px;}
+  label{display:block;font-size:.9rem;font-weight:600;margin:14px 0 6px;}
+  .hint{display:block;font-size:.78rem;color:var(--muted);font-weight:400;margin-top:2px;}
+  .row{display:flex;gap:10px;align-items:center;}
+  input[type=number]{flex:1;padding:12px;border:1.5px solid #d7dce4;border-radius:10px;font-size:1rem;direction:ltr;text-align:center;}
+  input[type=number]:focus{outline:none;border-color:var(--orange);}
+  select{padding:12px;border:1.5px solid #d7dce4;border-radius:10px;font-size:.95rem;background:#fff;cursor:pointer;}
+  button.calc{width:100%;margin-top:18px;background:var(--orange);color:#fff;border:none;border-radius:12px;padding:14px;font-size:1.05rem;font-weight:700;cursor:pointer;}
+  button.calc:active{transform:scale(.98);}
+  #result{display:none;}
+  #result.show{display:block;}
+  .rate-big{font-size:1.6rem;font-weight:800;color:var(--navy);text-align:center;margin-bottom:4px;direction:ltr;}
+  .rate-label{text-align:center;color:var(--muted);font-size:.9rem;margin-bottom:14px;}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .box{background:#fff4ec;border:1.5px dashed var(--orange);border-radius:12px;padding:12px;text-align:center;}
+  .box b{display:block;font-size:1.05rem;color:var(--navy);direction:ltr;}
+  .box span{font-size:.78rem;color:var(--muted);}
+  .note{font-size:.82rem;color:var(--muted);margin-top:12px;line-height:1.7;}
+  .shop{display:block;margin-top:14px;background:var(--navy);color:#fff;text-align:center;text-decoration:none;border-radius:12px;padding:13px;font-weight:700;font-size:.95rem;}
+  .err{color:#b45309;font-weight:600;text-align:center;margin-top:10px;display:none;}
+  footer{text-align:center;color:var(--muted);font-size:.78rem;padding:16px;line-height:1.8;}
+  footer a{color:var(--navy);text-decoration:none;font-weight:600;}
+</style>
+</head>
+<body>
+<header>
+  <select class="lang-pick" id="langPick" onchange="setLang(this.value)"></select>
+  <h1 id="t_title"></h1>
+  <p id="t_sub"></p>
+</header>
+<main>
+  <div class="card">
+    <label id="t_cur"></label>
+    <div class="row"><select id="cur"></select></div>
+
+    <label><span id="t_income"></span><span class="hint" id="t_incomeHint"></span></label>
+    <div class="row"><input type="number" id="income" placeholder="8000" min="0"></div>
+
+    <label><span id="t_costs"></span><span class="hint" id="t_costsHint"></span></label>
+    <div class="row"><input type="number" id="costs" placeholder="500" min="0"></div>
+
+    <label id="t_days"></label>
+    <div class="row"><input type="number" id="days" placeholder="20" min="1" max="31"></div>
+
+    <label><span id="t_hours"></span><span class="hint" id="t_hoursHint"></span></label>
+    <div class="row"><input type="number" id="hours" placeholder="5" min="1" max="16"></div>
+
+    <label id="t_buffer"></label>
+    <div class="row"><input type="number" id="buffer" placeholder="20" min="0" max="60"><span class="unit">%</span></div>
+
+    <button class="calc" onclick="calc()" id="t_calc"></button>
+    <div class="err" id="err"></div>
+  </div>
+
+  <div class="card" id="result">
+    <div class="rate-label" id="t_minRate"></div>
+    <div class="rate-big" id="rHour"></div>
+    <div class="grid">
+      <div class="box"><b id="rDay"></b><span id="t_day"></span></div>
+      <div class="box"><b id="rWeek"></b><span id="t_week"></span></div>
+      <div class="box"><b id="rP10"></b><span id="t_p10"></span></div>
+      <div class="box"><b id="rP40"></b><span id="t_p40"></span></div>
+    </div>
+    <div class="note" id="t_note"></div>
+    <a class="shop" id="shopLink" href="https://arabmarkets.myeasyorders.com/pages/digital-products" target="_blank" rel="noopener"></a>
+  </div>
+</main>
+<footer>
+  <span id="t_footer"></span>
+  <a href="https://arabmarkets.myeasyorders.com/" target="_blank" rel="noopener">Arab Markets</a>
+</footer>
+<script>
+const LANGS=[["en","English"],["ar","العربية"],["fr","Français"],["es","Español"],["tr","Türkçe"],["ur","اردو"],["id","Indonesia"],["hi","हिन्दी"]];
+const RTL=["ar","ur"];
+const LOCALES={en:"en-US",ar:"ar-EG",fr:"fr-FR",es:"es-ES",tr:"tr-TR",ur:"ur-PK",id:"id-ID",hi:"hi-IN"};
+const CURS=["USD","EUR","GBP","SAR","AED","EGP","KWD","QAR","BHD","OMR","JOD","MAD","DZD","TND","TRY","INR","PKR","BDT","IDR","MYR","NGN","ZAR","CAD","AUD","JPY","CNY"];
+const I={
+en:{title:"Freelance Rate Calculator",sub:"Find the minimum rate that covers your income goal and costs",cur:"Currency",income:"Target monthly take-home income",incomeHint:"What you want left for yourself after everything",costs:"Monthly business costs",costsHint:"Software, internet, devices, subscriptions, marketing",days:"Working days per month",hours:"Billable hours per day",hoursHint:"Not all desk hours are billable; usually 4-6",buffer:"Buffer for taxes and surprises %",calc:"Calculate my rate",err:"Enter at least your income goal, working days and hours",minRate:"Minimum hourly rate to meet your goal",day:"Full day rate",week:"Work week (5 days)",p10:"10-hour project",p40:"40-hour project",note:"This is a calculation aid that sets your floor, not an income guarantee. Charge above this number as your experience and client value grow.",shop:"Ready freelance templates and contracts in our store",footer:"A free tool by ",perHr:" /hr"},
+ar:{title:"حاسبة سعر المستقل",sub:"احسب أقل سعر يغطي دخلك المستهدف وتكاليفك",cur:"العملة",income:"الدخل الشهري الصافي المستهدف",incomeHint:"المبلغ الذي تريد أن يبقى لك بعد كل شيء",costs:"تكاليف العمل الشهرية",costsHint:"برامج، إنترنت، أجهزة، اشتراكات، تسويق",days:"أيام العمل في الشهر",hours:"ساعات العمل المدفوعة في اليوم",hoursHint:"ليست كل ساعات الجلوس مدفوعة؛ عادة 4-6",buffer:"نسبة احتياط للطوارئ والضرائب %",calc:"احسب سعري",err:"أدخل الدخل المستهدف وأيام وساعات العمل على الأقل",minRate:"أقل سعر ساعة يغطي هدفك",day:"سعر اليوم الكامل",week:"سعر أسبوع عمل (5 أيام)",p10:"مشروع 10 ساعات",p40:"مشروع 40 ساعة",note:"هذه أداة حساب فقط تساعدك تضع حدًّا أدنى، وليست ضمانًا للدخل. ارفع سعرك فوق هذا الرقم كلما زادت خبرتك وقيمة عملك للعميل.",shop:"قوالب وعقود العمل الحر الجاهزة في متجرنا",footer:"أداة مجانية من ",perHr:" /ساعة"},
+fr:{title:"Calculateur de taux freelance",sub:"Trouvez le taux minimum qui couvre vos revenus et vos coûts",cur:"Devise",income:"Revenu mensuel net visé",incomeHint:"Ce que vous voulez garder après tout",costs:"Coûts mensuels de l'activité",costsHint:"Logiciels, internet, matériel, abonnements, marketing",days:"Jours travaillés par mois",hours:"Heures facturables par jour",hoursHint:"Toutes les heures ne sont pas facturables ; souvent 4-6",buffer:"Marge pour taxes et imprévus %",calc:"Calculer mon taux",err:"Entrez au moins votre objectif de revenu, vos jours et heures",minRate:"Taux horaire minimum pour atteindre votre objectif",day:"Taux journée complète",week:"Semaine de travail (5 jours)",p10:"Projet de 10 heures",p40:"Projet de 40 heures",note:"Ceci est une aide au calcul qui fixe votre plancher, pas une garantie de revenu. Facturez au-dessus avec l'expérience et la valeur client.",shop:"Modèles et contrats freelance prêts dans notre boutique",footer:"Un outil gratuit par ",perHr:" /h"},
+es:{title:"Calculadora de tarifa freelance",sub:"Calcula la tarifa mínima que cubre tu ingreso objetivo y tus costos",cur:"Moneda",income:"Ingreso mensual neto objetivo",incomeHint:"Lo que quieres que te quede después de todo",costs:"Costos mensuales del negocio",costsHint:"Software, internet, equipos, suscripciones, marketing",days:"Días de trabajo al mes",hours:"Horas facturables al día",hoursHint:"No todas las horas son facturables; normalmente 4-6",buffer:"Reserva para impuestos e imprevistos %",calc:"Calcular mi tarifa",err:"Ingresa al menos tu objetivo de ingreso, días y horas",minRate:"Tarifa horaria mínima para tu objetivo",day:"Tarifa de día completo",week:"Semana de trabajo (5 días)",p10:"Proyecto de 10 horas",p40:"Proyecto de 40 horas",note:"Es una ayuda de cálculo que fija tu mínimo, no una garantía de ingresos. Cobra más a medida que crecen tu experiencia y tu valor.",shop:"Plantillas y contratos freelance en nuestra tienda",footer:"Una herramienta gratuita de ",perHr:" /h"},
+tr:{title:"Serbest Çalışan Ücret Hesaplayıcı",sub:"Gelir hedefinizi ve giderlerinizi karşılayan en düşük ücreti bulun",cur:"Para birimi",income:"Hedef aylık net gelir",incomeHint:"Her şeyden sonra kendinize kalmasını istediğiniz tutar",costs:"Aylık iş giderleri",costsHint:"Yazılım, internet, cihaz, abonelik, pazarlama",days:"Aylık çalışma günü",hours:"Günlük faturalanabilir saat",hoursHint:"Her saat faturalanmaz; genelde 4-6",buffer:"Vergi ve sürprizler için pay %",calc:"Ücretimi hesapla",err:"En az gelir hedefi, çalışma günü ve saat girin",minRate:"Hedefinizi karşılayan en düşük saat ücreti",day:"Tam gün ücreti",week:"Çalışma haftası (5 gün)",p10:"10 saatlik proje",p40:"40 saatlik proje",note:"Bu bir hesaplama aracıdır, gelir garantisi değildir. Deneyiminiz ve müşteri değeriniz arttıkça bu rakamın üzerine çıkın.",shop:"Mağazamızda hazır freelance şablon ve sözleşmeler",footer:"Ücretsiz araç: ",perHr:" /sa"},
+ur:{title:"فری لانس ریٹ کیلکولیٹر",sub:"اپنی آمدنی کے ہدف اور اخراجات پورے کرنے والی کم از کم ریٹ معلوم کریں",cur:"کرنسی",income:"ماہانہ ہدف آمدنی (بقایا)",incomeHint:"وہ رقم جو سب کچھ کے بعد آپ کے پاس بچے",costs:"ماہانہ کاروباری اخراجات",costsHint:"سافٹ ویئر، انٹرنیٹ، آلات، سبسکرپشن، مارکیٹنگ",days:"ماہانہ کام کے دن",hours:"روزانہ بل ابل گھنٹے",hoursHint:"ہر گھنٹہ بل ابل نہیں ہوتا؛ عمومًا 4-6",buffer:"ٹیکس اور ہنگامی صورتوں کے لیے فیصد",calc:"میرا ریٹ نکالیں",err:"کم از کم آمدنی کا ہدف، کام کے دن اور گھنٹے درج کریں",minRate:"آپ کے ہدف کے لیے کم از کم گھنٹہ وار ریٹ",day:"پورے دن کا ریٹ",week:"کام کا ہفتہ (5 دن)",p10:"10 گھنٹے کا پروجیکٹ",p40:"40 گھنٹے کا پروجیکٹ",note:"یہ صرف حساب کی مدد ہے جو کم از کم حد بتاتی ہے، آمدنی کی ضمانت نہیں۔ تجربہ بڑھنے پر اس سے اوپر چارج کریں۔",shop:"ہمارے اسٹور میں تیار فری لانس ٹیمپلیٹس اور معاہدے",footer:"مفت ٹول از ",perHr:" /گھنٹہ"},
+id:{title:"Kalkulator Tarif Freelance",sub:"Temukan tarif minimum yang menutupi target penghasilan dan biayamu",cur:"Mata uang",income:"Target penghasilan bersih bulanan",incomeHint:"Jumlah yang ingin tersisa untukmu setelah semuanya",costs:"Biaya usaha bulanan",costsHint:"Software, internet, perangkat, langganan, pemasaran",days:"Hari kerja per bulan",hours:"Jam yang bisa ditagih per hari",hoursHint:"Tidak semua jam kerja bisa ditagih; biasanya 4-6",buffer:"Cadangan untuk pajak dan kejutan %",calc:"Hitung tarif saya",err:"Isi minimal target penghasilan, hari kerja dan jam",minRate:"Tarif per jam minimum untuk targetmu",day:"Tarif satu hari penuh",week:"Minggu kerja (5 hari)",p10:"Proyek 10 jam",p40:"Proyek 40 jam",note:"Ini alat bantu hitung yang menetapkan batas bawahmu, bukan jaminan penghasilan. Tagih di atas angka ini seiring pengalaman dan nilai kerjamu.",shop:"Template dan kontrak freelance siap pakai di toko kami",footer:"Alat gratis dari ",perHr:" /jam"},
+hi:{title:"फ्रीलांस रेट कैलकुलेटर",sub:"अपने आय लक्ष्य और खर्चों को पूरा करने वाली न्यूनतम दर जानें",cur:"मुद्रा",income:"लक्षित मासिक शुद्ध आय",incomeHint:"सब कुछ के बाद आपके पास जो बचे",costs:"मासिक व्यावसायिक खर्च",costsHint:"सॉफ़्टवेयर, इंटरनेट, उपकरण, सब्सक्रिप्शन, मार्केटिंग",days:"महीने के कार्यदिवस",hours:"रोज़ के बिलेबल घंटे",hoursHint:"हर घंटा बिलेबल नहीं होता; आमतौर पर 4-6",buffer:"टैक्स और आकस्मिक खर्च के लिए %",calc:"मेरी दर निकालें",err:"कम से कम आय लक्ष्य, कार्यदिवस और घंटे डालें",minRate:"आपके लक्ष्य के लिए न्यूनतम घंटा दर",day:"पूरे दिन की दर",week:"कार्य सप्ताह (5 दिन)",p10:"10 घंटे का प्रोजेक्ट",p40:"40 घंटे का प्रोजेक्ट",note:"यह सिर्फ़ एक गणना सहायक है जो न्यूनतम सीमा बताती है, आय की गारंटी नहीं। अनुभव बढ़ने पर इससे ऊपर चार्ज करें।",shop:"हमारी दुकान पर तैयार फ्रीलांस टेम्पलेट और अनुबंध",footer:"मुफ़्त टूल, ",perHr:" /घंटा"}
+};
+let lang="en";
+const $=id=>document.getElementById(id);
+function t(k){return (I[lang]&&I[lang][k])||I.en[k]||"";}
+function fmt(n,cur){
+  try{return new Intl.NumberFormat(LOCALES[lang]||"en-US",{maximumFractionDigits:0}).format(n)+" "+cur;}
+  catch(e){return Math.round(n)+" "+cur;}
+}
+function calc(){
+  const income=parseFloat($("income").value);
+  const costs=parseFloat($("costs").value)||0;
+  const days=parseFloat($("days").value);
+  const hours=parseFloat($("hours").value);
+  const buffer=(parseFloat($("buffer").value)||0)/100;
+  const errEl=$("err");
+  if(!income||!days||!hours){errEl.textContent=t("err");errEl.style.display="block";$("result").classList.remove("show");return;}
+  errEl.style.display="none";
+  const cur=$("cur").value;
+  const needed=(income+costs)/(1-buffer);
+  const monthHours=days*hours;
+  const hour=needed/monthHours;
+  const day=hour*hours;
+  $("rHour").textContent=fmt(hour,cur)+t("perHr");
+  $("rDay").textContent=fmt(day,cur);
+  $("rWeek").textContent=fmt(day*5,cur);
+  $("rP10").textContent=fmt(hour*10,cur);
+  $("rP40").textContent=fmt(hour*40,cur);
+  $("result").classList.add("show");
+  $("result").scrollIntoView({behavior:"smooth",block:"nearest"});
+}
+function setLang(l){
+  if(!I[l])l="en";
+  lang=l;
+  document.documentElement.lang=l;
+  document.documentElement.dir=RTL.includes(l)?"rtl":"ltr";
+  $("langPick").value=l;
+  $("t_title").textContent=t("title");
+  $("t_sub").textContent=t("sub");
+  $("t_cur").textContent=t("cur");
+  $("t_income").textContent=t("income");
+  $("t_incomeHint").textContent=t("incomeHint");
+  $("t_costs").textContent=t("costs");
+  $("t_costsHint").textContent=t("costsHint");
+  $("t_days").textContent=t("days");
+  $("t_hours").textContent=t("hours");
+  $("t_hoursHint").textContent=t("hoursHint");
+  $("t_buffer").textContent=t("buffer");
+  $("t_calc").textContent=t("calc");
+  $("t_minRate").textContent=t("minRate");
+  $("t_day").textContent=t("day");
+  $("t_week").textContent=t("week");
+  $("t_p10").textContent=t("p10");
+  $("t_p40").textContent=t("p40");
+  $("t_note").textContent=t("note");
+  $("shopLink").textContent=t("shop");
+  $("t_footer").textContent=t("footer");
+  if($("result").classList.contains("show"))calc();
+}
+function init(){
+  const sel=$("langPick");
+  LANGS.forEach(([c,n])=>{const o=document.createElement("option");o.value=c;o.textContent=n;sel.appendChild(o);});
+  const cur=$("cur");
+  CURS.forEach(c=>{const o=document.createElement("option");o.value=c;o.textContent=c;cur.appendChild(o);});
+  setLang("en");
+}
+init();
+</script>
+</body>
+</html>
