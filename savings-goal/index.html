@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Savings Goal Calculator</title>
+<style>
+:root{--navy:#0f2444;--orange:#f97316;--bg:#f6f7fb;--card:#fff;--ink:#1c2733;--muted:#6b7684}
+*{box-sizing:border-box;margin:0;padding:0;font-family:'Segoe UI',Tahoma,Arial,sans-serif}
+body{background:var(--bg);color:var(--ink);min-height:100vh}
+header{background:var(--navy);color:#fff;padding:18px 20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
+header h1{font-size:1.15rem;font-weight:700}
+select.lang-pick{padding:8px 12px;border-radius:20px;border:none;font-weight:700;font-size:13px;cursor:pointer;color:var(--navy);width:auto;max-width:200px}
+.sub{text-align:center;color:var(--muted);font-size:.85rem;margin:14px 0 0}
+main{max-width:520px;margin:0 auto;padding:20px 16px 40px}
+.card{background:var(--card);border-radius:16px;padding:20px;box-shadow:0 2px 10px rgba(15,36,68,.07);margin-bottom:16px}
+label{display:block;font-size:.9rem;font-weight:600;margin:14px 0 6px}
+.hint{display:block;font-size:.78rem;color:var(--muted);font-weight:400;margin-top:2px}
+input[type=number],select{width:100%;padding:12px;border:1.5px solid #d7dce4;border-radius:10px;font-size:1rem;background:#fff}
+button.calc{width:100%;margin-top:18px;background:var(--orange);color:#fff;border:none;border-radius:12px;padding:14px;font-size:1.05rem;font-weight:700;cursor:pointer}
+#result{display:none}
+#result.show{display:block}
+.big{font-size:1.5rem;font-weight:800;color:var(--navy);text-align:center;margin-bottom:4px}
+.rate-label{text-align:center;color:var(--muted);font-size:.9rem;margin-bottom:14px}
+.bar{background:#eef1f6;border-radius:10px;height:14px;overflow:hidden;margin:10px 0 4px}
+.bar div{height:100%;background:var(--orange);border-radius:10px}
+.pct{text-align:center;font-size:.82rem;color:var(--muted);margin-bottom:12px}
+.grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.box{background:#fff4ec;border:1.5px dashed var(--orange);border-radius:12px;padding:12px;text-align:center}
+.box b{display:block;font-size:.95rem;color:var(--navy)}
+.box span{font-size:.72rem;color:var(--muted)}
+.note{font-size:.82rem;color:var(--muted);margin-top:12px;line-height:1.7}
+.shop{display:block;margin-top:14px;background:var(--navy);color:#fff;text-align:center;text-decoration:none;border-radius:12px;padding:13px;font-weight:700;font-size:.95rem}
+.err{color:#b45309;font-weight:600;text-align:center;margin-top:10px;display:none}
+footer{text-align:center;color:var(--muted);font-size:.78rem;padding:16px;line-height:1.8}
+footer a{color:var(--navy);text-decoration:none;font-weight:600}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="t_title"></h1>
+  <select class="lang-pick" id="langPick" onchange="setLang(this.value)"></select>
+</header>
+<p class="sub" id="t_sub"></p>
+<main>
+  <div class="card">
+    <label id="t_currency"></label>
+    <select id="cur"></select>
+
+    <label><span id="t_goal"></span><span class="hint" id="t_goalHint"></span></label>
+    <input type="number" id="goal" placeholder="30000" min="1">
+
+    <label id="t_saved"></label>
+    <input type="number" id="saved" placeholder="5000" min="0">
+
+    <label id="t_monthly"></label>
+    <input type="number" id="monthly" placeholder="1500" min="1">
+
+    <button class="calc" id="t_calc" onclick="calc()"></button>
+    <div class="err" id="err"></div>
+  </div>
+
+  <div class="card" id="result">
+    <div class="rate-label" id="t_reachIn"></div>
+    <div class="big" id="rMonths"></div>
+    <div class="rate-label" id="rDate"></div>
+    <div class="bar"><div id="rBar"></div></div>
+    <div class="pct" id="rPct"></div>
+    <div class="grid">
+      <div class="box"><b id="r6"></b><span id="t_r6"></span></div>
+      <div class="box"><b id="r12"></b><span id="t_r12"></span></div>
+      <div class="box"><b id="r24"></b><span id="t_r24"></span></div>
+    </div>
+    <div class="note" id="t_note"></div>
+    <a class="shop" id="shopLink" href="https://arabmarkets.myeasyorders.com/pages/digital-products" target="_blank" rel="noopener"></a>
+  </div>
+</main>
+<footer><span id="t_footerBy"></span> <a href="https://arabmarkets.myeasyorders.com/" target="_blank" rel="noopener">Arab Markets | أسواق العرب</a></footer>
+<script>
+const LANGS={en:'English',ar:'العربية',fr:'Français',es:'Español',tr:'Türkçe',ur:'اردو',id:'Indonesia',hi:'हिन्दी'};
+const RTL=['ar','ur'];
+const LOCALES={en:'en-US',ar:'ar-EG',fr:'fr-FR',es:'es-ES',tr:'tr-TR',ur:'ur-PK',id:'id-ID',hi:'hi-IN'};
+const CURRENCIES=['USD','EUR','GBP','SAR','AED','EGP','JOD','KWD','QAR','MAD','DZD','TRY','PKR','INR','BDT','IDR','MYR','NGN','KES','PHP','BRL','MXN','CAD','AUD','JPY','CNY'];
+const I={
+ title:{en:'Savings Goal Calculator',ar:'حاسبة هدف الادخار',fr:'Calculateur d\'objectif d\'épargne',es:'Calculadora de meta de ahorro',tr:'Birikim Hedefi Hesaplayıcı',ur:'بچت کے ہدف کا کیلکولیٹر',id:'Kalkulator Target Tabungan',hi:'बचत लक्ष्य कैलकुलेटर'},
+ sub:{en:'How many months stand between you and your goal?',ar:'كم شهرًا بينك وبين هدفك؟',fr:'Combien de mois vous séparent de votre objectif ?',es:'¿Cuántos meses te separan de tu meta?',tr:'Hedefinize kaç ay kaldı?',ur:'آپ اور آپ کے ہدف کے درمیان کتنے مہینے؟',id:'Berapa bulan lagi menuju target Anda?',hi:'आप और आपके लक्ष्य के बीच कितने महीने?'},
+ currency:{en:'Currency',ar:'العملة',fr:'Devise',es:'Moneda',tr:'Para birimi',ur:'کرنسی',id:'Mata uang',hi:'मुद्रा'},
+ goal:{en:'Goal amount',ar:'مبلغ الهدف',fr:'Montant de l\'objectif',es:'Monto de la meta',tr:'Hedef tutar',ur:'ہدف کی رقم',id:'Jumlah target',hi:'लक्ष्य राशि'},
+ goalHint:{en:'Car, wedding, travel, emergency fund',ar:'سيارة، زواج، سفر، صندوق طوارئ',fr:'Voiture, mariage, voyage, fonds d\'urgence',es:'Coche, boda, viaje, fondo de emergencia',tr:'Araba, düğün, seyahat, acil durum fonu',ur:'گاڑی، شادی، سفر، ایمرجنسی فنڈ',id:'Mobil, pernikahan, perjalanan, dana darurat',hi:'गाड़ी, शादी, यात्रा, आपातकालीन फंड'},
+ saved:{en:'Saved so far',ar:'المبلغ المدّخر حتى الآن',fr:'Déjà épargné',es:'Ahorrado hasta ahora',tr:'Şimdiye kadar biriken',ur:'اب تک کی بچت',id:'Terkumpul sejauh ini',hi:'अब तक की बचत'},
+ monthly:{en:'Monthly saving',ar:'كم تدّخر كل شهر؟',fr:'Épargne mensuelle',es:'Ahorro mensual',tr:'Aylık birikim',ur:'ماہانہ بچت',id:'Tabungan bulanan',hi:'मासिक बचत'},
+ calc:{en:'Calculate my plan',ar:'احسب خطتي',fr:'Calculer mon plan',es:'Calcular mi plan',tr:'Planımı hesapla',ur:'میرا منصوبہ بنائیں',id:'Hitung rencana saya',hi:'मेरी योजना बनाएं'},
+ err:{en:'Enter at least the goal amount and monthly saving',ar:'أدخل مبلغ الهدف ومبلغ الادخار الشهري على الأقل',fr:'Entrez au moins l\'objectif et l\'épargne mensuelle',es:'Ingresa al menos la meta y el ahorro mensual',tr:'En az hedef tutarını ve aylık birikimi girin',ur:'کم از کم ہدف کی رقم اور ماہانہ بچت درج کریں',id:'Isi minimal target dan tabungan bulanan',hi:'कम से कम लक्ष्य राशि और मासिक बचत दर्ज करें'},
+ reachIn:{en:'You reach your goal in',ar:'تصل لهدفك خلال',fr:'Vous atteignez votre objectif en',es:'Alcanzas tu meta en',tr:'Hedefinize ulaşma süreniz',ur:'آپ اپنا ہدف حاصل کریں گے',id:'Anda mencapai target dalam',hi:'आप अपना लक्ष्य पाएंगे'},
+ months:{en:'months',ar:'شهرًا',fr:'mois',es:'meses',tr:'ay',ur:'مہینے',id:'bulan',hi:'महीने'},
+ around:{en:'around',ar:'تقريبًا في',fr:'vers',es:'alrededor de',tr:'yaklaşık',ur:'تقریباً',id:'sekitar',id2:'',hi:'लगभग'},
+ done:{en:'Done',ar:'أنجزت',fr:'Fait',es:'Hecho',tr:'Tamamlandı',ur:'مکمل',id:'Tercapai',hi:'पूर्ण'},
+ reached:{en:'Goal already reached!',ar:'وصلت هدفك بالفعل!',fr:'Objectif déjà atteint !',es:'¡Meta ya alcanzada!',tr:'Hedefe zaten ulaştınız!',ur:'ہدف پہلے ہی حاصل ہو چکا!',id:'Target sudah tercapai!',hi:'लक्ष्य पहले ही पूरा हो चुका!'},
+ r6:{en:'/month to finish in 6 mo',ar:'شهريًا لتنجزه في 6 أشهر',fr:'/mois pour finir en 6 mois',es:'/mes para terminar en 6 meses',tr:'/ay ile 6 ayda biter',ur:'/ماہ، 6 مہینوں میں مکمل',id:'/bulan selesai 6 bulan',hi:'/माह, 6 महीने में पूरा'},
+ r12:{en:'/month to finish in 1 yr',ar:'شهريًا لتنجزه في سنة',fr:'/mois pour finir en 1 an',es:'/mes para terminar en 1 año',tr:'/ay ile 1 yılda biter',ur:'/ماہ، 1 سال میں مکمل',id:'/bulan selesai 1 tahun',hi:'/माह, 1 वर्ष में पूरा'},
+ r24:{en:'/month to finish in 2 yrs',ar:'شهريًا لتنجزه في سنتين',fr:'/mois pour finir en 2 ans',es:'/mes para terminar en 2 años',tr:'/ay ile 2 yılda biter',ur:'/ماہ، 2 سال میں مکمل',id:'/bulan selesai 2 tahun',hi:'/माह, 2 वर्ष में पूरा'},
+ note:{en:'A plain calculation with no interest or investment: remaining goal / monthly saving. Investing may get you there faster or slower depending on return and risk, which is outside this tool.',ar:'حساب مباشر بدون فوائد أو استثمار: الهدف المتبقي ÷ ادخارك الشهري. الاستثمار قد يوصلك أسرع أو أبطأ حسب العائد والمخاطرة، وهذا خارج نطاق الأداة.',fr:'Un calcul simple sans intérêts ni investissement : objectif restant / épargne mensuelle. Investir peut accélérer ou ralentir selon le rendement et le risque, hors de cet outil.',es:'Un cálculo simple sin intereses ni inversión: meta restante / ahorro mensual. Invertir puede acelerar o retrasar según rendimiento y riesgo, fuera de esta herramienta.',tr:'Faiz veya yatırım içermeyen basit bir hesap: kalan hedef / aylık birikim. Yatırım, getiri ve riske göre süreyi kısaltabilir ya da uzatabilir; bu aracın kapsamı dışındadır.',ur:'سادہ حساب، بغیر سود یا سرمایہ کاری: باقی ہدف ÷ ماہانہ بچت۔ سرمایہ کاری منافع اور خطرے کے حساب سے جلد یا دیر سے پہنچا سکتی ہے، جو اس ٹول کے دائرے سے باہر ہے۔',id:'Perhitungan sederhana tanpa bunga atau investasi: sisa target / tabungan bulanan. Investasi bisa lebih cepat atau lebih lambat tergantung imbal hasil dan risiko, di luar alat ini.',hi:'बिना ब्याज या निवेश के सीधी गणना: शेष लक्ष्य / मासिक बचत। निवेश रिटर्न और जोखिम के अनुसार तेज़ या धीमा कर सकता है, जो इस टूल के दायरे से बाहर है।'},
+ shop:{en:'Our printable monthly money planner in the store',ar:'مخطط الشهر المالي القابل للطباعة في متجرنا',fr:'Notre planificateur mensuel imprimable dans la boutique',es:'Nuestro planificador mensual imprimible en la tienda',tr:'Mağazamızdaki yazdırılabilir aylık para planlayıcısı',ur:'ہمارے اسٹور میں پرنٹ کے قابل ماہانہ منی پلانر',id:'Perencana uang bulanan cetak kami di toko',hi:'हमारे स्टोर में प्रिंट करने योग्य मासिक मनी प्लानर'},
+ footerBy:{en:'A free tool by',ar:'أداة مجانية من',fr:'Un outil gratuit de',es:'Una herramienta gratuita de',tr:'Ücretsiz bir araç:',ur:'مفت ٹول از',id:'Alat gratis dari',hi:'मुफ़्त टूल:'}
+};
+let lang='en';
+function t(k){return I[k][lang]||I[k].en;}
+function $(id){return document.getElementById(id);}
+function setLang(l){
+  lang=l;
+  $('langPick').value=l;
+  document.documentElement.lang=l;
+  document.documentElement.dir=RTL.includes(l)?'rtl':'ltr';
+  ['title','sub','currency','goal','goalHint','saved','monthly','calc','reachIn','r6','r12','r24','note','footerBy'].forEach(k=>{
+    const el=$('t_'+k); if(el) el.textContent=t(k);
+  });
+  $('err').textContent=t('err');
+  $('shopLink').textContent=t('shop');
+  if($('result').classList.contains('show')) calc();
+}
+function fmt(n){
+  const cur=$('cur').value;
+  try{ return new Intl.NumberFormat(LOCALES[lang],{style:'currency',currency:cur,maximumFractionDigits:0}).format(Math.ceil(n)); }
+  catch(e){ return Math.ceil(n)+' '+cur; }
+}
+function calc(){
+  const goal=parseFloat($('goal').value), saved=parseFloat($('saved').value)||0, monthly=parseFloat($('monthly').value);
+  if(!goal||!monthly){ $('err').style.display='block'; $('result').classList.remove('show'); return; }
+  $('err').style.display='none';
+  const remaining=Math.max(goal-saved,0);
+  if(remaining===0){
+    $('rMonths').textContent=t('reached');
+    $('rDate').textContent='';
+    $('rBar').style.width='100%';
+    $('rPct').textContent='100%';
+    ['r6','r12','r24'].forEach(id=>$(id).textContent='-');
+    $('result').classList.add('show');
+    return;
+  }
+  const months=remaining/monthly;
+  const d=new Date();
+  d.setMonth(d.getMonth()+Math.ceil(months));
+  const dateStr=new Intl.DateTimeFormat(LOCALES[lang],{month:'long',year:'numeric'}).format(d);
+  $('rMonths').textContent=new Intl.NumberFormat(LOCALES[lang]).format(Math.ceil(months))+' '+t('months');
+  $('rDate').textContent=t('around')+' '+dateStr;
+  const pct=Math.min(saved/goal*100,100);
+  $('rBar').style.width=pct+'%';
+  $('rPct').textContent=t('done')+' '+new Intl.NumberFormat(LOCALES[lang],{maximumFractionDigits:1}).format(pct)+'%';
+  $('r6').textContent=fmt(remaining/6);
+  $('r12').textContent=fmt(remaining/12);
+  $('r24').textContent=fmt(remaining/24);
+  $('result').classList.add('show');
+  $('result').scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+function init(){
+  const lp=$('langPick');
+  Object.entries(LANGS).forEach(([k,v])=>{const o=document.createElement('option');o.value=k;o.textContent=v;lp.appendChild(o);});
+  lp.value='en';
+  const cs=$('cur');
+  CURRENCIES.forEach(c=>{const o=document.createElement('option');o.value=c;o.textContent=c;cs.appendChild(o);});
+  cs.value='USD';
+  setLang('en');
+}
+init();
+</script>
+</body>
+</html>
