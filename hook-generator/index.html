@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Video Hook Generator</title>
+<meta name="description" content="Free tool: pick your niche and get 3 video hooks to adapt. The first 3 seconds decide the view.">
+<style>
+  :root{--navy:#0f2444;--orange:#f97316;--bg:#f6f7fb;--card:#ffffff;--ink:#1c2733;--muted:#6b7684;}
+  *{box-sizing:border-box;margin:0;padding:0;font-family:'Segoe UI',Tahoma,Arial,sans-serif;}
+  body{background:var(--bg);color:var(--ink);min-height:100vh;}
+  header{background:var(--navy);color:#fff;padding:18px 20px;text-align:center;position:relative;}
+  header h1{font-size:1.25rem;font-weight:700;padding:0 70px;}
+  header p{font-size:.85rem;opacity:.85;margin-top:4px;}
+  .lang-pick{position:absolute;top:14px;inset-inline-end:14px;width:auto;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:var(--orange);color:#fff;border:none;border-radius:20px;padding:6px 12px;font-size:.8rem;cursor:pointer;font-weight:700;}
+  main{max-width:520px;margin:0 auto;padding:20px 16px 40px;}
+  .card{background:var(--card);border-radius:16px;padding:20px;box-shadow:0 2px 10px rgba(15,36,68,.07);margin-bottom:16px;}
+  label{display:block;font-size:.9rem;font-weight:600;margin:14px 0 6px;}
+  select{width:100%;padding:12px;border:1.5px solid #d7dce4;border-radius:10px;font-size:.95rem;background:#fff;cursor:pointer;}
+  button.calc{width:100%;margin-top:18px;background:var(--orange);color:#fff;border:none;border-radius:12px;padding:14px;font-size:1.05rem;font-weight:700;cursor:pointer;}
+  button.calc:active{transform:scale(.98);}
+  #result{display:none;}
+  #result.show{display:block;}
+  .hook{background:#fff4ec;border:1.5px dashed var(--orange);border-radius:12px;padding:14px;font-weight:600;color:var(--navy);line-height:1.7;margin-bottom:8px;}
+  .hook small{display:block;font-weight:400;color:var(--muted);margin-top:6px;font-size:.75rem;}
+  button.copy{display:block;width:100%;margin:-4px 0 12px;background:#fff;border:1.5px solid #d7dce4;border-radius:10px;padding:9px;font-size:.85rem;font-weight:700;color:var(--navy);cursor:pointer;}
+  .note{font-size:.82rem;color:var(--muted);margin-top:12px;line-height:1.7;}
+  .shop{display:block;margin-top:14px;background:var(--navy);color:#fff;text-align:center;text-decoration:none;border-radius:12px;padding:13px;font-weight:700;font-size:.95rem;}
+  footer{text-align:center;color:var(--muted);font-size:.78rem;padding:16px;line-height:1.8;}
+  footer a{color:var(--navy);text-decoration:none;font-weight:600;}
+</style>
+</head>
+<body>
+<header>
+  <select class="lang-pick" id="langPick" onchange="setLang(this.value)"></select>
+  <h1 id="t_title"></h1>
+  <p id="t_sub"></p>
+</header>
+<main>
+  <div class="card">
+    <label id="t_niche"></label>
+    <select id="niche"></select>
+    <button class="calc" onclick="gen()" id="t_gen"></button>
+  </div>
+  <div class="card" id="result">
+    <div id="hooks"></div>
+    <div class="note" id="t_note"></div>
+    <a class="shop" id="shopLink" href="https://arabmarkets.myeasyorders.com/pages/digital-products" target="_blank" rel="noopener"></a>
+  </div>
+</main>
+<footer>
+  <span id="t_footer"></span>
+  <a href="https://arabmarkets.myeasyorders.com/" target="_blank" rel="noopener">Arab Markets</a>
+</footer>
+<script>
+const LANGS=[["en","English"],["ar","العربية"],["fr","Français"],["es","Español"],["tr","Türkçe"],["ur","اردو"],["id","Indonesia"],["hi","हिन्दी"]];
+const RTL=["ar","ur"];
+const NICHES=[["any","nAny"],["commerce","nCommerce"],["freelance","nFreelance"],["money","nMoney"],["productivity","nProductivity"],["content","nContent"]];
+const HOOKS=[
+{n:"commerce",en:"People visit your store but nobody buys? The problem usually isn't the price. It's this.",ar:"تبيع في متجرك وما يدخل أحد يشتري؟ المشكلة غالبًا مو في السعر، في هذي النقطة.",fr:"Les gens visitent votre boutique mais personne n'achète ? Le problème n'est souvent pas le prix. C'est ceci.",es:"La gente visita tu tienda pero nadie compra? El problema no suele ser el precio. Es esto.",tr:"Mağazanıza giriyorlar ama kimse almıyor mu? Sorun genelde fiyat değil. İşte bu.",ur:"لوگ آپ کی دکان پر آتے ہیں مگر کوئی نہیں خریدتا؟ مسئلہ عمومًا قیمت نہیں، یہ نکتہ ہے۔",id:"Orang mampir ke tokomu tapi tidak ada yang beli? Masalahnya biasanya bukan harga. Tapi ini.",hi:"लोग आपकी दुकान पर आते हैं पर कोई नहीं खरीदता? समस्या अक्सर कीमत नहीं, यह बात है।"},
+{n:"commerce",en:"A common mistake new sellers make in their first month. Learn it before it costs you.",ar:"غلطة شائعة يقع فيها بائعون جدد في أول شهر. تعلّمها قبل لا تدفع ثمنها.",fr:"Une erreur courante des nouveaux vendeurs le premier mois. Apprenez-la avant qu'elle ne vous coûte.",es:"Un error común de los vendedores nuevos en su primer mes. Apréndelo antes de que te cueste.",tr:"Yeni satıcıların ilk ayda yaptığı yaygın bir hata. Size pahalıya mal olmadan öğrenin.",ur:"نئے بیچنے والوں کی پہلے مہینے کی عام غلطی۔ اس کا نقصان اٹھانے سے پہلے سیکھ لیں۔",id:"Kesalahan umum penjual baru di bulan pertama. Pelajari sebelum kamu membayar harganya.",hi:"नए विक्रेताओं की पहले महीने की आम गलती। इसका नुकसान होने से पहले सीख लें।"},
+{n:"commerce",en:"Before you order stock from a supplier, run this calculation first.",ar:"قبل ما تطلب بضاعة من المورد، احسب هذي الحسبة أولًا.",fr:"Avant de commander du stock au fournisseur, faites d'abord ce calcul.",es:"Antes de pedir mercancía al proveedor, haz este cálculo primero.",tr:"Tedarikçiden mal sipariş etmeden önce bu hesabı yapın.",ur:"سپلائر سے مال مانگوانے سے پہلے یہ حساب ضرور لگائیں۔",id:"Sebelum pesan stok dari pemasok, hitung dulu ini.",hi:"सप्लायर से माल मंगाने से पहले यह हिसाब ज़रूर लगाएं।"},
+{n:"commerce",en:"Why does your store sell in Ramadan then die after? The answer in 30 seconds.",ar:"ليش متجرك يبيع في رمضان ويموت بعده؟ الجواب في 30 ثانية.",fr:"Pourquoi votre boutique vend pendant Ramadan puis s'arrête ? La réponse en 30 secondes.",es:"Por qué tu tienda vende en Ramadán y luego muere? La respuesta en 30 segundos.",tr:"Mağazanız Ramazan'da satıp sonra neden duruyor? Cevap 30 saniyede.",ur:"آپ کی دکان رمضان میں بیچتی ہے پھر کیوں ٹھپ ہوجاتی ہے؟ جواب 30 سیکنڈ میں۔",id:"Kenapa tokomu laku saat Ramadan lalu sepi? Jawabannya dalam 30 detik.",hi:"आपकी दुकान रमज़ान में बिकती है फिर क्यों ठंडी हो जाती है? जवाब 30 सेकंड में।"},
+{n:"freelance",en:"The first freelance client is the hardest. Here is a practical way to land one.",ar:"أول عميل في العمل الحر هو الأصعب. هذه طريقة عملية توصلك له.",fr:"Le premier client freelance est le plus dur. Voici une méthode concrète pour l'obtenir.",es:"El primer cliente freelance es el más difícil. Aquí una forma práctica de conseguirlo.",tr:"İlk freelance müşteri en zorudur. İşte ona ulaşmanın pratik bir yolu.",ur:"پہلا فری لانس کلائنٹ سب سے مشکل ہوتا ہے۔ اس تک پہنچنے کا عملی طریقہ یہ ہے۔",id:"Klien freelance pertama itu yang paling sulit. Ini cara praktis untuk mendapatkannya.",hi:"पहला फ्रीलांस क्लाइंट सबसे मुश्किल होता है। उसे पाने का व्यावहारिक तरीका यह है।"},
+{n:"freelance",en:"How do you price your service? If the number came from your head, you're losing money.",ar:"كم تسعّر خدمتك؟ إذا جاوبت من راسك فأنت تخسر.",fr:"Comment fixez-vous vos tarifs ? Si le chiffre vient de votre tête, vous perdez de l'argent.",es:"Cómo pones precio a tu servicio? Si el número salió de tu cabeza, estás perdiendo dinero.",tr:"Hizmetinizi nasıl fiyatlıyorsunuz? Rakam kafanızdan çıktıysa para kaybediyorsunuz.",ur:"اپنی سروس کی قیمت کیسے لگاتے ہیں؟ اگر رقم ذہن سے نکالی تو آپ نقصان میں ہیں۔",id:"Bagaimana kamu memberi harga jasamu? Kalau angkanya dari tebakan, kamu rugi.",hi:"अपनी सेवा की कीमत कैसे तय करते हैं? अगर अंक अंदाज़े से आया, तो आप घाटे में हैं।"},
+{n:"freelance",en:"Client said (too expensive)? Don't lower your price. Do this instead.",ar:"العميل قال (غالي)؟ لا تخفض سعرك، سوّ هالحركة بدلها.",fr:"Le client dit (trop cher) ? Ne baissez pas votre prix. Faites ceci à la place.",es:"El cliente dijo (muy caro)? No bajes tu precio. Haz esto en su lugar.",tr:"Müşteri (pahalı) mı dedi? Fiyatınızı düşürmeyin, bunun yerine bunu yapın.",ur:"کلائنٹ نے کہا (مہنگا)؟ قیمت نہ گھٹائیں، اس کی جگہ یہ کریں۔",id:"Klien bilang (kemahalan)? Jangan turunkan hargamu. Lakukan ini saja.",hi:"क्लाइंट ने कहा (महंगा)? कीमत मत घटाओ, इसके बजाय यह करो।"},
+{n:"freelance",en:"Free tools for daily freelancing work that not many know about.",ar:"أدوات مجانية تخدمك يوميًا في العمل الحر وما يعرفها كثير.",fr:"Des outils gratuits pour le travail freelance quotidien que peu connaissent.",es:"Herramientas gratuitas para el trabajo freelance diario que pocos conocen.",tr:"Günlük freelance işinizde az bilinen ücretsiz araçlar.",ur:"روزمرہ فری لانس کام کے مفت ٹولز جنہیں کم لوگ جانتے ہیں۔",id:"Alat gratis untuk kerja freelance harian yang jarang diketahui.",hi:"रोज़ के फ्रीलांस काम के मुफ़्त टूल जिन्हें कम लोग जानते हैं।"},
+{n:"money",en:"Salary gone before month end? Try this rule from your next paycheck.",ar:"راتبك ينتهي قبل نهاية الشهر؟ جرّب هذي القاعدة من أول راتب جاي.",fr:"Votre salaire finit avant la fin du mois ? Essayez cette règle dès la prochaine paie.",es:"Tu sueldo se acaba antes de fin de mes? Prueba esta regla desde la próxima quincena.",tr:"Maaşınız ay bitmeden tükeniyor mu? Bir sonraki maaştan itibaren bu kuralı deneyin.",ur:"تنخواہ مہینے کے آخر سے پہلے ختم؟ اگلی تنخواہ سے یہ اصول آزمائیں۔",id:"Gaji habis sebelum akhir bulan? Coba aturan ini mulai gajian berikutnya.",hi:"तनख्वाह महीने के आखिर से पहले खत्म? अगली तनख्वाह से यह नियम अपनाएं।"},
+{n:"money",en:"How to reach 10k saved in a year? A simple plan with clear numbers.",ar:"كيف توصل لـ10 آلاف ادخار في سنة؟ خطة بسيطة بأرقام واضحة.",fr:"Comment atteindre 10 000 d'épargne en un an ? Un plan simple avec des chiffres clairs.",es:"Cómo llegar a 10 mil ahorrados en un año? Un plan simple con números claros.",tr:"Bir yılda 10 bin birikime nasıl ulaşılır? Net rakamlarla basit bir plan.",ur:"ایک سال میں 10 ہزار بچت کیسے کریں؟ واضح اعداد کے ساتھ آسان منصوبہ۔",id:"Bagaimana mencapai 10 ribu tabungan dalam setahun? Rencana sederhana dengan angka jelas.",hi:"एक साल में 10 हज़ार बचत कैसे करें? साफ़ अंकों वाली आसान योजना।"},
+{n:"money",en:"The first step in saving isn't opening an account. It's this.",ar:"أول خطوة في الادخار مو فتح حساب، هي هذي.",fr:"La première étape de l'épargne n'est pas d'ouvrir un compte. C'est ceci.",es:"El primer paso para ahorrar no es abrir una cuenta. Es esto.",tr:"Birikimde ilk adım hesap açmak değil. İşte bu.",ur:"بچت کا پہلا قدم اکاؤنٹ کھولنا نہیں، یہ ہے۔",id:"Langkah pertama menabung bukan buka rekening. Tapi ini.",hi:"बचत का पहला कदम खाता खोलना नहीं, यह है।"},
+{n:"money",en:"Your small daily spending eats your salary without you noticing. Look at the number.",ar:"مصروفك اليومي الصغير ياكل راتبك وانت ما تدري. شوف الرقم.",fr:"Vos petites dépenses quotidiennes mangent votre salaire sans que vous le voyiez. Regardez le chiffre.",es:"Tus pequeños gastos diarios se comen tu sueldo sin que lo notes. Mira el número.",tr:"Küçük günlük harcamalarınız fark etmeden maaşınızı yiyor. Rakama bakın.",ur:"آپ کی چھوٹی روزانہ خرچیاں خاموشی سے تنخواہ کھا جاتی ہیں۔ یہ عدد دیکھیں۔",id:"Pengeluaran kecil harianmu menggerogoti gajimu tanpa terasa. Lihat angkanya.",hi:"आपके छोटे रोज़ के खर्च चुपके से तनख्वाह खा जाते हैं। यह आंकड़ा देखें।"},
+{n:"productivity",en:"Postponing a task for a week? Try the two-minute rule now.",ar:"تؤجل مهمة من أسبوع؟ جرّب قاعدة الدقيقتين الآن.",fr:"Vous reportez une tâche depuis une semaine ? Essayez la règle des deux minutes.",es:"Aplazas una tarea desde hace una semana? Prueba la regla de los dos minutos.",tr:"Bir görevi bir haftadır mı erteliyorsunuz? İki dakika kuralını deneyin.",ur:"کوئی کام ہفتے سے ٹال رہے ہیں؟ دو منٹ کا اصول ابھی آزمائیں۔",id:"Menunda tugas selama seminggu? Coba aturan dua menit sekarang.",hi:"कोई काम हफ़्ते से टाल रहे हैं? दो मिनट का नियम अभी आज़माएं।"},
+{n:"productivity",en:"Studying for hours without absorbing? The problem is the method, not you.",ar:"تذاكر ساعات وما تستوعب؟ المشكلة في الطريقة مو فيك.",fr:"Vous étudiez des heures sans retenir ? Le problème est la méthode, pas vous.",es:"Estudias horas sin absorber? El problema es el método, no tú.",tr:"Saatlerce çalışıp bir şey anlamıyor musunuz? Sorun sizde değil, yöntemde.",ur:"گھنٹوں پڑھتے ہیں مگر یاد نہیں رہتا؟ مسئلہ آپ میں نہیں، طریقے میں ہے۔",id:"Belajar berjam-jam tapi tidak masuk? Masalahnya di metode, bukan di kamu.",hi:"घंटों पढ़ते हो पर याद नहीं रहता? समस्या आपमें नहीं, तरीके में है।"},
+{n:"productivity",en:"Your to-do list grows and never shrinks? Change how you write it like this.",ar:"قائمة مهامك تزيد وما تنقص؟ غيّر طريقة كتابتها بهذا الشكل.",fr:"Votre liste de tâches grandit sans jamais rétrécir ? Changez sa rédaction comme ceci.",es:"Tu lista de tareas crece y nunca baja? Cambia cómo la escribes así.",tr:"Yapılacaklar listeniz büyüyor ama küçülmüyor mu? Yazma şeklinizi böyle değiştirin.",ur:"آپ کی فہرست بڑھتی ہے اور گھٹتی نہیں؟ لکھنے کا طریقہ یوں بدلیں۔",id:"Daftar tugasmu bertambah terus dan tak pernah berkurang? Ubah cara menuliskannya seperti ini.",hi:"आपकी सूची बढ़ती है पर घटती नहीं? लिखने का तरीका ऐसे बदलें।"},
+{n:"productivity",en:"A 5-minute morning habit that organizes your whole day before it starts.",ar:"عادة صباحية من 5 دقائق ترتّب يومك كله قبل ما يبدأ.",fr:"Une habitude matinale de 5 minutes qui organise toute votre journée avant qu'elle commence.",es:"Un hábito matutino de 5 minutos que ordena todo tu día antes de empezar.",tr:"Gününüz başlamadan tümünü düzenleyen 5 dakikalık bir sabah alışkanlığı.",ur:"5 منٹ کی صبح کی عادت جو دن شروع ہونے سے پہلے سارا دن سنوار دے۔",id:"Kebiasaan pagi 5 menit yang menata seluruh harimu sebelum dimulai.",hi:"5 मिनट की सुबह की आदत जो दिन शुरू होने से पहले पूरा दिन व्यवस्थित कर दे।"},
+{n:"content",en:"Your videos stuck under 500 views? Change the first 3 seconds like this.",ar:"مقاطعك ما توصل 500 مشاهدة؟ غيّر أول 3 ثوانٍ بهذه الطريقة.",fr:"Vos vidéos bloquées sous 500 vues ? Changez les 3 premières secondes comme ceci.",es:"Tus videos no pasan de 500 vistas? Cambia los primeros 3 segundos así.",tr:"Videolarınız 500 izlenmeyi geçemiyor mu? İlk 3 saniyeyi böyle değiştirin.",ur:"آپ کی ویڈیوز 500 ویوز سے آگے نہیں؟ پہلے 3 سیکنڈ یوں بدلیں۔",id:"Videomu mentok di bawah 500 tayangan? Ubah 3 detik pertama seperti ini.",hi:"आपके वीडियो 500 व्यू से आगे नहीं? पहले 3 सेकंड ऐसे बदलें।"},
+{n:"content",en:"Don't know what to post today? This formula gives you 30 ideas in 10 minutes.",ar:"ما تدري وش تنشر اليوم؟ هذي المعادلة تعطيك 30 فكرة في 10 دقائق.",fr:"Vous ne savez pas quoi publier aujourd'hui ? Cette formule donne 30 idées en 10 minutes.",es:"No sabes qué publicar hoy? Esta fórmula te da 30 ideas en 10 minutos.",tr:"Bugün ne paylaşacağınızı bilmiyor musunuz? Bu formül 10 dakikada 30 fikir verir.",ur:"آج کیا پوسٹ کریں، سمجھ نہیں؟ یہ فارمولا 10 منٹ میں 30 آئیڈیاز دے گا۔",id:"Bingung mau posting apa hari ini? Rumus ini memberimu 30 ide dalam 10 menit.",hi:"आज क्या पोस्ट करें, समझ नहीं? यह फ़ॉर्मूला 10 मिनट में 30 आइडिया देगा।"},
+{n:"content",en:"The difference between content that spreads and content forgotten? One line at the start.",ar:"الفرق بين محتوى ينتشر ومحتوى ينسى؟ سطر واحد في البداية.",fr:"La différence entre un contenu qui se partage et un contenu oublié ? Une phrase au début.",es:"La diferencia entre contenido que se comparte y contenido olvidado? Una línea al inicio.",tr:"Yayılan içerikle unutulan içerik arasındaki fark? Başta tek bir satır.",ur:"پھیلنے والے اور بھولے جانے والے مواد کا فرق؟ شروع کی ایک سطر۔",id:"Beda konten yang menyebar dan yang dilupakan? Satu kalimat di awal.",hi:"फैलने वाले और भूलाए जाने वाले कंटेंट का फ़र्क? शुरुआत की एक पंक्ति।"},
+{n:"content",en:"The secret to daily posting isn't motivation. It's a system, and here's the idea.",ar:"سر النشر اليومي بدون انقطاع مو الحماس، هو النظام هذي فكرته.",fr:"Le secret d'une publication quotidienne n'est pas la motivation. C'est un système, et voici l'idée.",es:"El secreto de publicar a diario no es la motivación. Es un sistema, y aquí está la idea.",tr:"Her gün paylaşım yapmanın sırrı motivasyon değil. Bir sistem, ve fikri işte bu.",ur:"روزانہ پوسٹنگ کا راز حوصلہ نہیں، ایک نظام ہے، اور یہ رہی اس کی بنیاد۔",id:"Rahasia posting setiap hari bukan motivasi. Tapi sebuah sistem, dan ini idenya.",hi:"रोज़ पोस्ट करने का राज़ प्रेरणा नहीं, एक सिस्टम है, और यह रहा उसका आइडिया।"},
+{n:"any",en:"Told you need big capital to start? Try this idea instead.",ar:"حد قال لك إن البداية تحتاج رأس مال كبير؟ جرّب هذي الفكرة بدلها.",fr:"On vous a dit qu'il faut un gros capital pour commencer ? Essayez plutôt cette idée.",es:"Te dijeron que necesitas mucho capital para empezar? Prueba esta idea en su lugar.",tr:"Başlamak için büyük sermaye gerektiği mi söylendi? Bunun yerine bu fikri deneyin.",ur:"کہا گیا کہ شروعات کے لیے بڑی سرمایہ کاری چاہیے؟ اس کے بجائے یہ آئیڈیا آزمائیں۔",id:"Dibilang butuh modal besar untuk mulai? Coba ide ini saja.",hi:"कहा गया शुरुआत के लिए बड़ी पूंजी चाहिए? इसके बजाय यह आइडिया आज़माएं।"},
+{n:"any",en:"One simple fact that can change how you see the whole topic.",ar:"معلومة بسيطة ممكن تغيّر نظرتك للموضوع كله.",fr:"Un fait simple qui peut changer votre vision de tout le sujet.",es:"Un dato simple que puede cambiar tu visión de todo el tema.",tr:"Tüm konuya bakışınızı değiştirebilecek basit bir gerçek.",ur:"ایک سادہ حقیقت جو پورے موضوع پر آپ کا نقطۂ نظر بدل سکتی ہے۔",id:"Satu fakta sederhana yang bisa mengubah caramu melihat seluruh topik.",hi:"एक सरल तथ्य जो पूरे विषय को देखने का आपका नज़रिया बदल सकता है।"},
+{n:"any",en:"3 common mistakes in this field, and the third is the worst.",ar:"3 أخطاء شائعة في هالمجال، والثالثة أخطرها.",fr:"3 erreurs courantes dans ce domaine, et la troisième est la pire.",es:"3 errores comunes en este campo, y el tercero es el peor.",tr:"Bu alanda 3 yaygın hata, ve üçüncüsü en kötüsü.",ur:"اس میدان کی 3 عام غلطیاں، اور تیسری سب سے خطرناک ہے۔",id:"3 kesalahan umum di bidang ini, dan yang ketiga paling berbahaya.",hi:"इस क्षेत्र की 3 आम गलतियां, और तीसरी सबसे खतरनाक है।"},
+{n:"any",en:"See what changes when you adjust one step in the method.",ar:"شوف الفرق لما تغيّر خطوة وحدة في الطريقة.",fr:"Voyez ce qui change quand vous ajustez une seule étape de la méthode.",es:"Mira qué cambia cuando ajustas un solo paso del método.",tr:"Yöntemdeki tek bir adımı değiştirince neler olduğunu görün.",ur:"طریقے کا ایک قدم بدلنے سے کیا بدلتا ہے، دیکھیں۔",id:"Lihat apa yang berubah saat kamu mengubah satu langkah dalam metodenya.",hi:"देखें तरीके का एक कदम बदलने से क्या बदलता है।"},
+{n:"any",en:"Everyone talks about this method. When does it actually work, and when not?",ar:"الكل يتكلم عن هالطريقة. متى تنفع فعلًا ومتى لا؟",fr:"Tout le monde parle de cette méthode. Quand marche-t-elle vraiment, et quand non ?",es:"Todos hablan de este método. Cuándo funciona de verdad, y cuándo no?",tr:"Herkes bu yöntemi konuşuyor. Ne zaman gerçekten işe yarar, ne zaman yaramaz?",ur:"سب اس طریقے کی بات کرتے ہیں۔ یہ کبھی کام آتا ہے اور کب نہیں؟",id:"Semua orang membahas metode ini. Kapan benar-benar berhasil, dan kapan tidak?",hi:"सब इस तरीके की बात करते हैं। यह कब सच में काम करता है, और कब नहीं?"}
+];
+const I={
+en:{title:"Video Hook Generator",sub:"The first 3 seconds decide the view. Pick your niche, get a hook to adapt",niche:"Niche",nAny:"All niches",nCommerce:"Commerce and stores",nFreelance:"Freelancing",nMoney:"Money and saving",nProductivity:"Productivity and study",nContent:"Content creation",gen:"Give me 3 hooks",hookNum:"Hook ",copy:"Copy",copied:"Copied ✓",note:"Adapt each hook with your real info and experience, and never promise what the content doesn't deliver. A hook is a promise the video must keep.",shop:"100 Arabic prompts and a 30-day content calendar in our store",footer:"A free tool by "},
+ar:{title:"مولّد هوكات الفيديو",sub:"أول 3 ثوانٍ تحسم المشاهدة. اختر مجالك وخذ هوكًا جاهزًا تعدّله بمعلوماتك",niche:"المجال",nAny:"كل المجالات",nCommerce:"تجارة ومتاجر",nFreelance:"عمل حر",nMoney:"مال وادخار",nProductivity:"إنتاجية ودراسة",nContent:"صناعة محتوى",gen:"أعطني 3 هوكات",hookNum:"هوك رقم ",copy:"انسخ",copied:"تم النسخ ✓",note:"عدّل الهوك بمعلوماتك وتجربتك الحقيقية، ولا تَعِد بشيء لا يحققه المحتوى. الهوك وعدٌ يجب أن يفي به الفيديو.",shop:"100 برومبت عربي وتقويم محتوى 30 يومًا في متجرنا",footer:"أداة مجانية من "},
+fr:{title:"Générateur d'accroches vidéo",sub:"Les 3 premières secondes décident de la vue. Choisissez votre niche, obtenez une accroche à adapter",niche:"Niche",nAny:"Toutes les niches",nCommerce:"Commerce et boutiques",nFreelance:"Freelance",nMoney:"Argent et épargne",nProductivity:"Productivité et études",nContent:"Création de contenu",gen:"Donnez-moi 3 accroches",hookNum:"Accroche ",copy:"Copier",copied:"Copié ✓",note:"Adaptez chaque accroche avec vos informations et votre expérience réelles, et ne promettez jamais ce que le contenu ne livre pas. Une accroche est une promesse que la vidéo doit tenir.",shop:"100 prompts arabes et un calendrier de contenu de 30 jours dans notre boutique",footer:"Un outil gratuit par "},
+es:{title:"Generador de ganchos para video",sub:"Los primeros 3 segundos deciden la vista. Elige tu nicho y lleva un gancho para adaptar",niche:"Nicho",nAny:"Todos los nichos",nCommerce:"Comercio y tiendas",nFreelance:"Trabajo freelance",nMoney:"Dinero y ahorro",nProductivity:"Productividad y estudio",nContent:"Creación de contenido",gen:"Dame 3 ganchos",hookNum:"Gancho ",copy:"Copiar",copied:"Copiado ✓",note:"Adapta cada gancho con tu información y experiencia reales, y nunca prometas lo que el contenido no cumple. Un gancho es una promesa que el video debe cumplir.",shop:"100 prompts en árabe y un calendario de contenido de 30 días en nuestra tienda",footer:"Una herramienta gratuita de "},
+tr:{title:"Video Kancası Oluşturucu",sub:"İlk 3 saniye izlenmeyi belirler. Alanınızı seçin, uyarlayacağınız bir kanca alın",niche:"Alan",nAny:"Tüm alanlar",nCommerce:"Ticaret ve mağazalar",nFreelance:"Serbest çalışma",nMoney:"Para ve birikim",nProductivity:"Verimlilik ve ders",nContent:"İçerik üretimi",gen:"Bana 3 kanca ver",hookNum:"Kanca ",copy:"Kopyala",copied:"Kopyalandı ✓",note:"Her kancayı gerçek bilgi ve deneyiminizle uyarlayın, içeriğin sunmadığı hiçbir şeyi vaat etmeyin. Kanca, videonun tutması gereken bir sözdür.",shop:"Mağazamızda 100 Arapça prompt ve 30 günlük içerik takvimi",footer:"Ücretsiz araç: "},
+ur:{title:"ویڈیو ہک جنریٹر",sub:"پہلے 3 سیکنڈ ویو طے کرتے ہیں۔ اپنا شعبہ چنیں اور ایک تیار ہک لیں جسے اپنی معلومات سے ڈھالیں",niche:"شعبہ",nAny:"تمام شعبے",nCommerce:"تجارت اور دکانیں",nFreelance:"فری لانسنگ",nMoney:"پیسہ اور بچت",nProductivity:"پیداواریت اور مطالعہ",nContent:"مواد سازی",gen:"مجھے 3 ہک دیں",hookNum:"ہک نمبر ",copy:"کاپی",copied:"کاپی ہوگیا ✓",note:"ہر ہک کو اپنی حقیقی معلومات اور تجربے سے ڈھالیں، اور کبھی ایسا وعدہ نہ کریں جو مواد پورا نہ کرے۔ ہک ایک وعدہ ہے جو ویڈیو کو نبھانا ہے۔",shop:"ہمارے اسٹور میں 100 عربی پرامپٹس اور 30 دن کا کنٹینٹ کیلنڈر",footer:"مفت ٹول از "},
+id:{title:"Generator Hook Video",sub:"3 detik pertama menentukan tayangan. Pilih niche-mu, ambil hook untuk diadaptasi",niche:"Niche",nAny:"Semua niche",nCommerce:"Dagang dan toko",nFreelance:"Freelance",nMoney:"Uang dan tabungan",nProductivity:"Produktivitas dan belajar",nContent:"Pembuatan konten",gen:"Beri saya 3 hook",hookNum:"Hook ",copy:"Salin",copied:"Tersalin ✓",note:"Adaptasi setiap hook dengan info dan pengalamanmu yang nyata, dan jangan pernah menjanjikan apa yang tidak disampaikan konten. Hook adalah janji yang harus ditepati video.",shop:"100 prompt Arab dan kalender konten 30 hari di toko kami",footer:"Alat gratis dari "},
+hi:{title:"वीडियो हुक जनरेटर",sub:"पहले 3 सेकंड व्यू तय करते हैं। अपनी निश चुनें और अपने हिसाब से ढालने के लिए हुक पाएं",niche:"निश",nAny:"सभी निश",nCommerce:"व्यापार और दुकानें",nFreelance:"फ्रीलांसिंग",nMoney:"पैसा और बचत",nProductivity:"उत्पादकता और पढ़ाई",nContent:"कंटेंट निर्माण",gen:"मुझे 3 हुक दें",hookNum:"हुक ",copy:"कॉपी",copied:"कॉपी हुआ ✓",note:"हर हुक को अपनी असली जानकारी और अनुभव से ढालें, और कभी ऐसा वादा न करें जो कंटेंट पूरा न करे। हुक एक वादा है जो वीडियो को निभाना है।",shop:"हमारी दुकान में 100 अरबी प्रॉम्प्ट और 30 दिन का कंटेंट कैलेंडर",footer:"मुफ़्त टूल, "}
+};
+let lang="en";
+const $=id=>document.getElementById(id);
+function t(k){return (I[lang]&&I[lang][k])||I.en[k]||"";}
+function gen(){
+  const niche=$("niche").value;
+  const pool=niche==="any"?HOOKS:HOOKS.filter(h=>h.n===niche||h.n==="any");
+  const picks=[];const used=new Set();
+  while(picks.length<3&&used.size<pool.length){
+    const i=Math.floor(Math.random()*pool.length);
+    if(!used.has(i)){used.add(i);picks.push(pool[i]);}
+  }
+  window._picks=picks;
+  renderPicks();
+  $("result").classList.add("show");
+}
+function renderPicks(){
+  $("hooks").innerHTML=window._picks.map((h,i)=>
+    '<div class="hook">'+(h[lang]||h.en)+'<small>'+t("hookNum")+(i+1)+'</small></div>'+
+    '<button class="copy" data-i="'+i+'" onclick="copyHook(this)">'+t("copy")+'</button>'
+  ).join("");
+}
+function copyHook(btn){
+  const i=parseInt(btn.dataset.i);
+  const txt=window._picks[i][lang]||window._picks[i].en;
+  const done=()=>{btn.textContent=t("copied");setTimeout(()=>{btn.textContent=t("copy");},1500);};
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(txt).then(done).catch(()=>fallbackCopy(txt,done));
+  }else{fallbackCopy(txt,done);}
+}
+function fallbackCopy(txt,done){
+  const ta=document.createElement("textarea");
+  ta.value=txt;document.body.appendChild(ta);ta.select();
+  try{document.execCommand("copy");}catch(e){}
+  document.body.removeChild(ta);done();
+}
+function setLang(l){
+  if(!I[l])l="en";
+  lang=l;
+  document.documentElement.lang=l;
+  document.documentElement.dir=RTL.includes(l)?"rtl":"ltr";
+  $("langPick").value=l;
+  $("t_title").textContent=t("title");
+  $("t_sub").textContent=t("sub");
+  $("t_niche").textContent=t("niche");
+  const sel=$("niche");
+  const curVal=sel.value;
+  sel.innerHTML="";
+  NICHES.forEach(([v,k])=>{const o=document.createElement("option");o.value=v;o.textContent=t(k);sel.appendChild(o);});
+  sel.value=[...sel.options].some(o=>o.value===curVal)?curVal:"any";
+  $("t_gen").textContent=t("gen");
+  $("t_note").textContent=t("note");
+  $("shopLink").textContent=t("shop");
+  $("t_footer").textContent=t("footer");
+  if($("result").classList.contains("show")&&window._picks)renderPicks();
+}
+function init(){
+  const sel=$("langPick");
+  LANGS.forEach(([c,n])=>{const o=document.createElement("option");o.value=c;o.textContent=n;sel.appendChild(o);});
+  setLang("en");
+}
+init();
+</script>
+</body>
+</html>
