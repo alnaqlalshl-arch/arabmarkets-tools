@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ScopeKit - Statement of Work Builder</title>
+<style>
+:root{--bg:#f6f4ef;--card:#ffffff;--ink:#23262b;--muted:#6b7280;--accent:#2f6f5e;--accent-soft:#e4f0ec;--line:#e5e1d8;--paper:#fffdf9}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Segoe UI",Tahoma,Arial,sans-serif;background:var(--bg);color:var(--ink);line-height:1.6}
+header{background:var(--accent);color:#fff;padding:14px 20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
+header h1{font-size:19px}
+select.lang-pick{padding:8px 12px;border-radius:20px;border:none;font-weight:700;font-size:13px;cursor:pointer;color:var(--accent);width:auto;max-width:220px}
+main{display:grid;grid-template-columns:1fr 1fr;gap:20px;max-width:1300px;margin:20px auto;padding:0 16px}
+@media(max-width:900px){main{grid-template-columns:1fr}}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+.panel h2{font-size:16px;color:var(--accent);margin-bottom:12px;border-bottom:2px solid var(--accent-soft);padding-bottom:6px}
+label{display:block;font-size:13px;font-weight:600;margin:10px 0 4px;color:#374151}
+input,textarea{width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;font-size:14px;font-family:inherit;background:#fff}
+textarea{min-height:70px;resize:vertical}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row3{display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px}
+.dyn-item{border:1px dashed var(--line);border-radius:8px;padding:10px;margin-bottom:10px;background:#fbfaf7}
+.btn{border:none;border-radius:8px;padding:9px 16px;font-size:14px;font-weight:700;cursor:pointer}
+.btn-add{background:var(--accent-soft);color:var(--accent);margin:4px 0}
+.btn-del{background:#fdecec;color:#b42323;padding:4px 10px;font-size:12px;float:left}
+.btn-print{background:var(--accent);color:#fff;width:100%;padding:14px;font-size:16px;margin-top:14px}
+.doc-wrap{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:34px;min-height:600px}
+.doc h1{font-size:22px;color:var(--accent);text-align:center;margin-bottom:4px}
+.doc .sub{text-align:center;color:var(--muted);font-size:13px;margin-bottom:20px}
+.doc h3{font-size:15px;color:var(--accent);margin:18px 0 6px;border-bottom:1px solid var(--line);padding-bottom:4px}
+.doc p,.doc li{font-size:13.5px}
+.doc ul{padding-inline-start:22px}
+.doc table{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+.doc th,.doc td{border:1px solid var(--line);padding:7px 9px;text-align:start}
+.doc th{background:var(--accent-soft)}
+.doc .meta{display:grid;grid-template-columns:1fr 1fr;gap:4px 20px;font-size:13.5px}
+.doc .empty{color:#b0a99c;font-style:italic}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
+@media print{
+  body{background:#fff}
+  header,.panel,footer,.no-print{display:none!important}
+  main{display:block;margin:0;padding:0}
+  .doc-wrap{border:none;border-radius:0;padding:10px}
+  @page{size:A4;margin:14mm}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="t_title"></h1>
+  <select class="lang-pick" id="langPick" onchange="setLang(this.value)"></select>
+</header>
+
+<main>
+  <div class="panel no-print">
+    <h2 id="t_basic"></h2>
+    <div class="row">
+      <div><label id="t_fName"></label><input id="fName"></div>
+      <div><label id="t_cName"></label><input id="cName"></div>
+    </div>
+    <div class="row">
+      <div><label id="t_pTitle"></label><input id="pTitle"></div>
+      <div><label id="t_pDate"></label><input id="pDate" type="date"></div>
+    </div>
+    <label id="t_pSummary"></label>
+    <textarea id="pSummary"></textarea>
+
+    <h2 id="t_dels" style="margin-top:18px"></h2>
+    <div id="deliverables"></div>
+    <button class="btn btn-add" id="t_addDel" onclick="addDeliverable()"></button>
+
+    <h2 id="t_miles" style="margin-top:18px"></h2>
+    <div id="milestones"></div>
+    <button class="btn btn-add" id="t_addMil" onclick="addMilestone()"></button>
+
+    <h2 id="t_terms" style="margin-top:18px"></h2>
+    <div class="row">
+      <div><label id="t_revisions"></label><input id="revisions" type="number" min="0" value="2"></div>
+      <div><label id="t_timeline"></label><input id="timeline"></div>
+    </div>
+    <label id="t_outScope"></label>
+    <textarea id="outScope"></textarea>
+    <label id="t_notes"></label>
+    <textarea id="notes"></textarea>
+
+    <button class="btn btn-print" id="t_print" onclick="window.print()"></button>
+  </div>
+
+  <div class="doc-wrap">
+    <div class="doc" id="doc"></div>
+  </div>
+</main>
+
+<footer id="t_footer"></footer>
+
+<script>
+const LANGS={en:'English',ar:'العربية',fr:'Français',es:'Español',tr:'Türkçe',ur:'اردو',id:'Indonesia',hi:'हिन्दी'};
+const RTL=['ar','ur'];
+let lang='en';
+const I={
+ title:{en:'ScopeKit - Statement of Work Builder',ar:'سكوب كِت - منشئ نطاق العمل',fr:'ScopeKit - Générateur de cahier des charges',es:'ScopeKit - Generador de alcance de trabajo',tr:'ScopeKit - İş Kapsamı Oluşturucu',ur:'اسکوپ کٹ - نطاقِ کار بنانے والا',id:'ScopeKit - Pembuat Lingkup Kerja',hi:'ScopeKit - स्टेटमेंट ऑफ वर्क बिल्डर'},
+ basic:{en:'Basic information',ar:'معلومات أساسية',fr:'Informations de base',es:'Información básica',tr:'Temel bilgiler',ur:'بنیادی معلومات',id:'Informasi dasar',hi:'बुनियादी जानकारी'},
+ fName:{en:'Freelancer / company name',ar:'اسم المستقل / الشركة',fr:'Nom du freelance / société',es:'Nombre del freelance / empresa',tr:'Serbest çalışan / şirket adı',ur:'فری لانسر / کمپنی کا نام',id:'Nama freelancer / perusahaan',hi:'फ्रीलांसर / कंपनी का नाम'},
+ cName:{en:'Client name',ar:'اسم العميل',fr:'Nom du client',es:'Nombre del cliente',tr:'Müşteri adı',ur:'کلائنٹ کا نام',id:'Nama klien',hi:'क्लाइंट का नाम'},
+ pTitle:{en:'Project title',ar:'عنوان المشروع',fr:'Titre du projet',es:'Título del proyecto',tr:'Proje başlığı',ur:'پروجیکٹ کا عنوان',id:'Judul proyek',hi:'प्रोजेक्ट शीर्षक'},
+ pDate:{en:'Date',ar:'التاريخ',fr:'Date',es:'Fecha',tr:'Tarih',ur:'تاریخ',id:'Tanggal',hi:'तारीख'},
+ pSummary:{en:'Short project summary',ar:'وصف مختصر للمشروع',fr:'Résumé du projet',es:'Resumen del proyecto',tr:'Kısa proje özeti',ur:'پروجیکٹ کا مختصر خلاصہ',id:'Ringkasan proyek singkat',hi:'संक्षिप्त प्रोजेक्ट सारांश'},
+ dels:{en:'Deliverables (what will be delivered)',ar:'المخرجات (ما سيسلَّم)',fr:'Livrables',es:'Entregables',tr:'Teslimatlar',ur:'ڈیلیوربلز (جو فراہم ہوگا)',id:'Hasil kerja (yang akan diserahkan)',hi:'डिलीवरेबल (क्या दिया जाएगा)'},
+ addDel:{en:'+ Add deliverable',ar:'+ أضف مخرجًا',fr:'+ Ajouter un livrable',es:'+ Añadir entregable',tr:'+ Teslimat ekle',ur:'+ ڈیلیوربل شامل کریں',id:'+ Tambah hasil kerja',hi:'+ डिलीवरेबल जोड़ें'},
+ delName:{en:'Deliverable',ar:'المخرج',fr:'Livrable',es:'Entregable',tr:'Teslimat',ur:'ڈیلیوربل',id:'Hasil kerja',hi:'डिलीवरेबल'},
+ delDesc:{en:'Short description / acceptance',ar:'وصف قصير / معيار القبول',fr:'Description courte / acceptation',es:'Descripción corta / aceptación',tr:'Kısa açıklama / kabul',ur:'مختصر وضاحت / قبولیت',id:'Deskripsi singkat / penerimaan',hi:'संक्षिप्त विवरण / स्वीकृति'},
+ miles:{en:'Milestones and payments',ar:'المراحل والدفعات',fr:'Étapes et paiements',es:'Hitos y pagos',tr:'Aşamalar ve ödemeler',ur:'مراحل اور ادائیگیاں',id:'Tonggak dan pembayaran',hi:'माइलस्टोन और भुगतान'},
+ addMil:{en:'+ Add milestone',ar:'+ أضف مرحلة',fr:'+ Ajouter une étape',es:'+ Añadir hito',tr:'+ Aşama ekle',ur:'+ مرحلہ شامل کریں',id:'+ Tambah tonggak',hi:'+ माइलस्टोन जोड़ें'},
+ milName:{en:'Milestone name',ar:'اسم المرحلة',fr:'Nom de l\'étape',es:'Nombre del hito',tr:'Aşama adı',ur:'مرحلے کا نام',id:'Nama tonggak',hi:'माइलस्टोन का नाम'},
+ milAmount:{en:'Payment (e.g. 30%)',ar:'الدفعة (مثل 30%)',fr:'Paiement (ex. 30%)',es:'Pago (ej. 30%)',tr:'Ödeme (örn. %30)',ur:'ادائیگی (مثلاً 30%)',id:'Pembayaran (mis. 30%)',hi:'भुगतान (जैसे 30%)'},
+ milDue:{en:'Due',ar:'الاستحقاق',fr:'Échéance',es:'Vencimiento',tr:'Vade',ur:'واجب الادا',id:'Jatuh tempo',hi:'देय'},
+ terms:{en:'Terms',ar:'الشروط',fr:'Conditions',es:'Términos',tr:'Şartlar',ur:'شرائط',id:'Ketentuan',hi:'शर्तें'},
+ revisions:{en:'Included revision rounds',ar:'جولات التعديل المشمولة',fr:'Tours de révision inclus',es:'Rondas de revisión incluidas',tr:'Dahil revizyon turu',ur:'شامل نظرثانی کے دور',id:'Putaran revisi termasuk',hi:'शामिल संशोधन राउंड'},
+ timeline:{en:'Expected timeline',ar:'المدة المتوقعة',fr:'Délai prévu',es:'Plazo previsto',tr:'Beklenen süre',ur:'متوقع دورانیہ',id:'Perkiraan waktu',hi:'अपेक्षित समय'},
+ outScope:{en:'Out of scope (what is NOT included)',ar:'خارج النطاق (ما لا يشمله العمل)',fr:'Hors périmètre (ce qui N\'est PAS inclus)',es:'Fuera de alcance (lo que NO incluye)',tr:'Kapsam dışı (dahil OLMAYANLAR)',ur:'نطاق سے باہر (جو شامل نہیں)',id:'Di luar lingkup (yang TIDAK termasuk)',hi:'दायरे से बाहर (जो शामिल नहीं)'},
+ notes:{en:'Additional notes',ar:'ملاحظات إضافية',fr:'Notes supplémentaires',es:'Notas adicionales',tr:'Ek notlar',ur:'اضافی نوٹس',id:'Catatan tambahan',hi:'अतिरिक्त नोट्स'},
+ print:{en:'Download / print PDF',ar:'تحميل / طباعة PDF',fr:'Télécharger / imprimer en PDF',es:'Descargar / imprimir PDF',tr:'PDF indir / yazdır',ur:'PDF ڈاؤن لوڈ / پرنٹ کریں',id:'Unduh / cetak PDF',hi:'PDF डाउनलोड / प्रिंट करें'},
+ footer:{en:'A free tool by Arab Markets - your data stays in your browser',ar:'أداة مجانية من أسواق العرب - بياناتك تبقى في متصفحك',fr:'Un outil gratuit d\'Arab Markets - vos données restent dans votre navigateur',es:'Una herramienta gratuita de Arab Markets - tus datos permanecen en tu navegador',tr:'Arab Markets\'tan ücretsiz bir araç - verileriniz tarayıcınızda kalır',ur:'عرب مارکیٹس کا مفت ٹول - آپ کا ڈیٹا آپ کے براؤزر میں رہتا ہے',id:'Alat gratis dari Arab Markets - data Anda tetap di browser Anda',hi:'Arab Markets का मुफ़्त टूल - आपका डेटा आपके ब्राउज़र में रहता है'},
+ docTitle:{en:'Statement of Work',ar:'وثيقة نطاق العمل',fr:'Cahier des charges',es:'Alcance de trabajo',tr:'İş Kapsamı Belgesi',ur:'نطاقِ کار کی دستاویز',id:'Lingkup Kerja',hi:'स्टेटमेंट ऑफ वर्क'},
+ docSub:{en:'Working agreement between both parties - not a substitute for legal advice',ar:'اتفاق مبدئي بين الطرفين - ليست بديلاً عن استشارة قانونية',fr:'Accord de travail entre les parties - ne remplace pas un conseil juridique',es:'Acuerdo de trabajo entre las partes - no sustituye asesoría legal',tr:'Taraflar arası çalışma anlaşması - hukuki tavsiye yerine geçmez',ur:'دونوں فریقوں کے درمیان کام کا معاہدہ - قانونی مشورے کا بدل نہیں',id:'Kesepakatan kerja antara kedua pihak - bukan pengganti nasihat hukum',hi:'दोनों पक्षों के बीच कार्य समझौता - कानूनी सलाह का विकल्प नहीं'},
+ between:{en:'Between',ar:'بين',fr:'Entre',es:'Entre',tr:'Taraflar',ur:'درمیان',id:'Antara',hi:'के बीच'},
+ and:{en:'and',ar:'و',fr:'et',es:'y',tr:'ve',ur:'اور',id:'dan',hi:'और'},
+ project:{en:'Project',ar:'المشروع',fr:'Projet',es:'Proyecto',tr:'Proje',ur:'پروجیکٹ',id:'Proyek',hi:'प्रोजेक्ट'},
+ date:{en:'Date',ar:'التاريخ',fr:'Date',es:'Fecha',tr:'Tarih',ur:'تاریخ',id:'Tanggal',hi:'तारीख'},
+ summary:{en:'Project summary',ar:'ملخص المشروع',fr:'Résumé du projet',es:'Resumen del proyecto',tr:'Proje özeti',ur:'پروجیکٹ کا خلاصہ',id:'Ringkasan proyek',hi:'प्रोजेक्ट सारांश'},
+ dDels:{en:'Deliverables',ar:'المخرجات',fr:'Livrables',es:'Entregables',tr:'Teslimatlar',ur:'ڈیلیوربلز',id:'Hasil kerja',hi:'डिलीवरेबल'},
+ dMiles:{en:'Milestones and payments',ar:'المراحل والدفعات',fr:'Étapes et paiements',es:'Hitos y pagos',tr:'Aşamalar ve ödemeler',ur:'مراحل اور ادائیگیاں',id:'Tonggak dan pembayaran',hi:'माइलस्टोन और भुगतान'},
+ milestone:{en:'Milestone',ar:'المرحلة',fr:'Étape',es:'Hito',tr:'Aşama',ur:'مرحلہ',id:'Tonggak',hi:'माइलस्टोन'},
+ amount:{en:'Payment',ar:'الدفعة',fr:'Paiement',es:'Pago',tr:'Ödeme',ur:'ادائیگی',id:'Pembayaran',hi:'भुगतान'},
+ due:{en:'Due',ar:'الاستحقاق',fr:'Échéance',es:'Vencimiento',tr:'Vade',ur:'واجب الادا',id:'Jatuh tempo',hi:'देय'},
+ dTerms:{en:'Terms',ar:'الشروط',fr:'Conditions',es:'Términos',tr:'Şartlar',ur:'شرائط',id:'Ketentuan',hi:'शर्तें'},
+ dRev:{en:'Included revision rounds',ar:'جولات التعديل المشمولة',fr:'Tours de révision inclus',es:'Rondas de revisión incluidas',tr:'Dahil revizyon turu',ur:'شامل نظرثانی کے دور',id:'Putaran revisi termasuk',hi:'शामिल संशोधन राउंड'},
+ dTl:{en:'Expected timeline',ar:'المدة المتوقعة',fr:'Délai prévu',es:'Plazo previsto',tr:'Beklenen süre',ur:'متوقع دورانیہ',id:'Perkiraan waktu',hi:'अपेक्षित समय'},
+ dOut:{en:'Out of scope',ar:'خارج النطاق',fr:'Hors périmètre',es:'Fuera de alcance',tr:'Kapsam dışı',ur:'نطاق سے باہر',id:'Di luar lingkup',hi:'दायरे से बाहर'},
+ dNotes:{en:'Notes',ar:'ملاحظات',fr:'Notes',es:'Notas',tr:'Notlar',ur:'نوٹس',id:'Catatan',hi:'नोट्स'},
+ empty:{en:'—',ar:'—',fr:'—',es:'—',tr:'—',ur:'—',id:'—',hi:'—'},
+ sig1:{en:'Freelancer signature',ar:'توقيع المستقل',fr:'Signature du freelance',es:'Firma del freelance',tr:'Serbest çalışan imzası',ur:'فری لانسر کے دستخط',id:'Tanda tangan freelancer',hi:'फ्रीलांसर हस्ताक्षर'},
+ sig2:{en:'Client signature',ar:'توقيع العميل',fr:'Signature du client',es:'Firma del cliente',tr:'Müşteri imzası',ur:'کلائنٹ کے دستخط',id:'Tanda tangan klien',hi:'क्लाइंट हस्ताक्षर'}
+};
+function t(k){return I[k][lang]||I[k].en;}
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>');
+function addDeliverable(){
+  const d=document.createElement('div');
+  d.className='dyn-item';
+  d.innerHTML=`<button class="btn btn-del" onclick="this.parentElement.remove();render()">✕</button>
+    <label>${t('delName')}</label><input class="d-name" oninput="render()">
+    <label>${t('delDesc')}</label><input class="d-desc" oninput="render()">`;
+  document.getElementById('deliverables').appendChild(d);
+  render();
+}
+function addMilestone(){
+  const d=document.createElement('div');
+  d.className='dyn-item';
+  d.innerHTML=`<button class="btn btn-del" onclick="this.parentElement.remove();render()">✕</button>
+    <div class="row3">
+      <div><label>${t('milName')}</label><input class="m-name" oninput="render()"></div>
+      <div><label>${t('milAmount')}</label><input class="m-amount" oninput="render()"></div>
+      <div><label>${t('milDue')}</label><input class="m-due" oninput="render()"></div>
+    </div>`;
+  document.getElementById('milestones').appendChild(d);
+  render();
+}
+function linesOf(id){return document.getElementById(id).value.split('\n').map(s=>s.trim()).filter(Boolean);}
+function render(){
+  const g=id=>document.getElementById(id).value.trim();
+  const fName=g('fName'), cName=g('cName'), pTitle=g('pTitle'), pDate=g('pDate'),
+        summary=g('pSummary'), rev=g('revisions'), tl=g('timeline');
+  const dels=[...document.querySelectorAll('#deliverables .dyn-item')].map(el=>({
+    n:el.querySelector('.d-name').value.trim(), d:el.querySelector('.d-desc').value.trim()})).filter(x=>x.n);
+  const mils=[...document.querySelectorAll('#milestones .dyn-item')].map(el=>({
+    n:el.querySelector('.m-name').value.trim(), a:el.querySelector('.m-amount').value.trim(), u:el.querySelector('.m-due').value.trim()})).filter(x=>x.n);
+  const out=linesOf('outScope'), notes=g('notes');
+  const e=t('empty');
+  let dateStr='';
+  if(pDate){ try{ dateStr=new Intl.DateTimeFormat(lang==='en'?'en-GB':lang,{year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(pDate+'T00:00:00')); }catch(x){ dateStr=pDate; } }
+  let h=`<h1>${t('docTitle')}</h1><div class="sub">${t('docSub')}</div>`;
+  h+=`<div class="meta">
+    <p><strong>${t('between')}:</strong> ${esc(fName)||e}</p>
+    <p><strong>${t('and')}:</strong> ${esc(cName)||e}</p>
+    <p><strong>${t('project')}:</strong> ${esc(pTitle)||e}</p>
+    <p><strong>${t('date')}:</strong> ${dateStr?esc(dateStr):e}</p>
+  </div>`;
+  if(summary) h+=`<h3>${t('summary')}</h3><p>${esc(summary)}</p>`;
+  h+=`<h3>${t('dDels')}</h3>`;
+  h+=dels.length?('<ul>'+dels.map(x=>`<li><strong>${esc(x.n)}</strong>${x.d?' - '+esc(x.d):''}</li>`).join('')+'</ul>'):`<p class="empty">${e}</p>`;
+  h+=`<h3>${t('dMiles')}</h3>`;
+  h+=mils.length?(`<table><tr><th>${t('milestone')}</th><th>${t('amount')}</th><th>${t('due')}</th></tr>`+
+    mils.map(m=>`<tr><td>${esc(m.n)}</td><td>${esc(m.a)||e}</td><td>${esc(m.u)||e}</td></tr>`).join('')+'</table>'):`<p class="empty">${e}</p>`;
+  h+=`<h3>${t('dTerms')}</h3><div class="meta">
+    <p><strong>${t('dRev')}:</strong> ${esc(rev)||e}</p>
+    <p><strong>${t('dTl')}:</strong> ${esc(tl)||e}</p></div>`;
+  if(out.length) h+=`<h3>${t('dOut')}</h3><ul>`+out.map(o=>`<li>${esc(o)}</li>`).join('')+'</ul>';
+  if(notes) h+=`<h3>${t('dNotes')}</h3><p>${esc(notes)}</p>`;
+  h+=`<div class="meta" style="margin-top:34px">
+    <p><strong>${t('sig1')}</strong><br><br>____________</p>
+    <p><strong>${t('sig2')}</strong><br><br>____________</p></div>`;
+  document.getElementById('doc').innerHTML=h;
+}
+function rebuildDynamic(){
+  const dels=[...document.querySelectorAll('#deliverables .dyn-item')].map(el=>({
+    n:el.querySelector('.d-name').value, d:el.querySelector('.d-desc').value}));
+  const mils=[...document.querySelectorAll('#milestones .dyn-item')].map(el=>({
+    n:el.querySelector('.m-name').value, a:el.querySelector('.m-amount').value, u:el.querySelector('.m-due').value}));
+  document.getElementById('deliverables').innerHTML='';
+  document.getElementById('milestones').innerHTML='';
+  dels.forEach(()=>addDeliverable());
+  mils.forEach(()=>addMilestone());
+  document.querySelectorAll('#deliverables .dyn-item').forEach((el,i)=>{el.querySelector('.d-name').value=dels[i].n;el.querySelector('.d-desc').value=dels[i].d;});
+  document.querySelectorAll('#milestones .dyn-item').forEach((el,i)=>{el.querySelector('.m-name').value=mils[i].n;el.querySelector('.m-amount').value=mils[i].a;el.querySelector('.m-due').value=mils[i].u;});
+}
+function setLang(l){
+  lang=l;
+  document.getElementById('langPick').value=l;
+  document.documentElement.lang=l;
+  document.documentElement.dir=RTL.includes(l)?'rtl':'ltr';
+  ['title','basic','fName','cName','pTitle','pDate','pSummary','dels','addDel','miles','addMil','terms','revisions','timeline','outScope','notes','print','footer'].forEach(k=>{
+    const el=document.getElementById('t_'+k); if(el) el.textContent=t(k);
+  });
+  rebuildDynamic();
+  render();
+}
+function init(){
+  const lp=document.getElementById('langPick');
+  Object.entries(LANGS).forEach(([k,v])=>{const o=document.createElement('option');o.value=k;o.textContent=v;lp.appendChild(o);});
+  lp.value='en';
+  ['fName','cName','pTitle','pDate','pSummary','revisions','timeline','outScope','notes']
+    .forEach(id=>document.getElementById(id).addEventListener('input',render));
+  setLang('en');
+  addDeliverable();addDeliverable();addMilestone();addMilestone();
+  document.getElementById('pDate').valueAsDate=new Date();
+  render();
+}
+init();
+</script>
+</body>
+</html>
