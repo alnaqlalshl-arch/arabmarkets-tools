@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Debt Payoff Simulator: Snowball vs Avalanche</title>
+<style>
+:root{
+  --bg:#f4f6f8; --card:#ffffff; --ink:#1f2937; --muted:#6b7280;
+  --accent:#1d4ed8; --accent-soft:#e3ecfd; --line:#e2e6ea;
+  --snow:#0e9f6e; --aval:#d97706;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Segoe UI",Tahoma,Arial,sans-serif;background:var(--bg);color:var(--ink);line-height:1.6}
+header{background:var(--accent);color:#fff;padding:14px 20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
+header h1{font-size:19px}
+select.lang-pick{padding:8px 12px;border-radius:20px;border:none;font-weight:700;font-size:13px;cursor:pointer;color:var(--accent);width:auto;max-width:220px}
+main{max-width:1000px;margin:20px auto;padding:0 16px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:18px}
+.panel h2{font-size:16px;color:var(--accent);margin-bottom:12px;border-bottom:2px solid var(--accent-soft);padding-bottom:6px}
+label{font-size:12px;font-weight:600;color:#374151;display:block;margin-bottom:3px}
+input,select.cur{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:14px;font-family:inherit;background:#fff}
+.debt-grid{display:grid;grid-template-columns:2fr 1fr 1fr 1fr auto;gap:8px;align-items:end;margin-bottom:8px}
+.btn{border:none;border-radius:8px;padding:9px 16px;font-size:14px;font-weight:700;cursor:pointer}
+.btn-add{background:var(--accent-soft);color:var(--accent)}
+.btn-del{background:#fdecec;color:#b42323;padding:8px 12px}
+.btn-calc{background:var(--accent);color:#fff;width:100%;padding:14px;font-size:16px;margin-top:10px}
+.results{display:none}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:16px}
+@media(max-width:700px){.cards{grid-template-columns:1fr}.debt-grid{grid-template-columns:1fr 1fr}}
+.rcard{border-radius:12px;padding:16px;color:#fff}
+.rcard.snow{background:var(--snow)}
+.rcard.aval{background:var(--aval)}
+.rcard h3{font-size:15px;margin-bottom:8px}
+.rcard .big{font-size:26px;font-weight:800}
+.rcard p{font-size:13px;opacity:.95}
+.winner{background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;border-radius:10px;padding:12px;font-size:14px;font-weight:600;margin-bottom:14px}
+svg{width:100%;height:auto;background:#fff;border:1px solid var(--line);border-radius:10px}
+.legend{display:flex;gap:18px;font-size:13px;margin-top:8px;color:var(--muted);flex-wrap:wrap}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-inline-end:5px}
+.note{font-size:12px;color:var(--muted);margin-top:10px}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:14px;max-width:560px;margin-top:14px}
+@media(max-width:600px){.row2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="t_title"></h1>
+  <select class="lang-pick" id="langPick" onchange="setLang(this.value)"></select>
+</header>
+
+<main>
+  <div class="panel">
+    <h2 id="t_debts"></h2>
+    <div class="debt-grid" style="font-weight:700">
+      <label id="t_name"></label><label id="t_balance"></label><label id="t_apr"></label><label id="t_min"></label><span></span>
+    </div>
+    <div id="debts"></div>
+    <button class="btn btn-add" id="t_add" onclick="addDebt()"></button>
+
+    <div class="row2">
+      <div><label id="t_extra"></label><input id="extra" type="number" min="0" value="500"></div>
+      <div><label id="t_currency"></label><select class="cur" id="currency"></select></div>
+    </div>
+    <button class="btn btn-calc" id="t_calc" onclick="calc()"></button>
+  </div>
+
+  <div class="panel results" id="results">
+    <h2 id="t_results"></h2>
+    <div class="cards">
+      <div class="rcard snow" id="cardSnow"></div>
+      <div class="rcard aval" id="cardAval"></div>
+    </div>
+    <div class="winner" id="winner"></div>
+    <svg id="chart" viewBox="0 0 900 320" preserveAspectRatio="xMidYMid meet"></svg>
+    <div class="legend">
+      <span><span class="dot" style="background:var(--snow)"></span><span id="t_legSnow"></span></span>
+      <span><span class="dot" style="background:var(--aval)"></span><span id="t_legAval"></span></span>
+    </div>
+    <p class="note" id="t_note"></p>
+  </div>
+</main>
+
+<footer id="t_footer"></footer>
+
+<script>
+const LANGS={en:'English',ar:'العربية',fr:'Français',es:'Español',tr:'Türkçe',ur:'اردو',id:'Indonesia',hi:'हिन्दी'};
+const RTL=['ar','ur'];
+const LOCALES={en:'en-US',ar:'ar-EG',fr:'fr-FR',es:'es-ES',tr:'tr-TR',ur:'ur-PK',id:'id-ID',hi:'hi-IN'};
+const I={
+ title:{en:'Debt Payoff Simulator: Snowball vs Avalanche',ar:'محاكي سداد الديون: كرة الثلج ضد الانهيار',fr:'Simulateur de remboursement : boule de neige vs avalanche',es:'Simulador de pago de deudas: bola de nieve vs avalancha',tr:'Borç Kapatma Simülatörü: Kartopu mu Çığ mı',ur:'قرض ادا کرنے کا سیمیولیٹر: سنو بال بمقابلہ اوولانچ',id:'Simulator Pelunasan Utang: Snowball vs Avalanche',hi:'ऋण चुकौती सिम्युलेटर: स्नोबॉल बनाम एवलांच'},
+ debts:{en:'Your debts',ar:'ديونك',fr:'Vos dettes',es:'Tus deudas',tr:'Borçlarınız',ur:'آپ کے قرضے',id:'Utang Anda',hi:'आपके ऋण'},
+ name:{en:'Name',ar:'الاسم',fr:'Nom',es:'Nombre',tr:'Ad',ur:'نام',id:'Nama',hi:'नाम'},
+ balance:{en:'Balance',ar:'الرصيد المتبقي',fr:'Solde restant',es:'Saldo restante',tr:'Kalan bakiye',ur:'بقیہ رقم',id:'Sisa saldo',hi:'शेष राशि'},
+ apr:{en:'APR %',ar:'الفائدة السنوية %',fr:'Taux annuel %',es:'Tasa anual %',tr:'Yıllık faiz %',ur:'سالانہ شرح %',id:'Bunga tahunan %',hi:'वार्षिक ब्याज %'},
+ min:{en:'Min monthly payment',ar:'القسط الشهري الأدنى',fr:'Paiement mensuel min',es:'Pago mensual mínimo',tr:'Asgari aylık ödeme',ur:'کم از کم ماہانہ قسط',id:'Pembayaran bulanan minimum',hi:'न्यूनतम मासिक भुगतान'},
+ add:{en:'+ Add debt',ar:'+ أضف دينًا',fr:'+ Ajouter une dette',es:'+ Añadir deuda',tr:'+ Borç ekle',ur:'+ قرض شامل کریں',id:'+ Tambah utang',hi:'+ ऋण जोड़ें'},
+ extra:{en:'Extra amount you can pay monthly (above minimums)',ar:'مبلغ إضافي تقدر تدفعه كل شهر (فوق الأقساط)',fr:'Montant supplémentaire mensuel possible (au-delà des minimums)',es:'Cantidad extra mensual que puedes pagar (sobre los mínimos)',tr:'Her ay ödeyebileceğiniz ek tutar (asgarilerin üstünde)',ur:'اضافی رقم جو آپ ماہانہ ادا کر سکتے ہیں (کم از کم قسطوں سے اوپر)',id:'Jumlah ekstra yang bisa Anda bayar tiap bulan (di atas minimum)',hi:'अतिरिक्त राशि जो आप मासिक भर सकते हैं (न्यूनतम से ऊपर)'},
+ currency:{en:'Currency',ar:'العملة',fr:'Devise',es:'Moneda',tr:'Para birimi',ur:'کرنسی',id:'Mata uang',hi:'मुद्रा'},
+ calc:{en:'Compare both plans',ar:'احسب الخطتين',fr:'Comparer les deux plans',es:'Comparar ambos planes',tr:'İki planı karşılaştır',ur:'دونوں منصوبوں کا موازنہ کریں',id:'Bandingkan kedua rencana',hi:'दोनों योजनाओं की तुलना करें'},
+ results:{en:'Results',ar:'النتيجة',fr:'Résultats',es:'Resultados',tr:'Sonuçlar',ur:'نتائج',id:'Hasil',hi:'परिणाम'},
+ snow:{en:'Snowball',ar:'كرة الثلج',fr:'Boule de neige',es:'Bola de nieve',tr:'Kartopu',ur:'سنو بال',id:'Snowball',hi:'स्नोबॉल'},
+ aval:{en:'Avalanche',ar:'الانهيار',fr:'Avalanche',es:'Avalancha',tr:'Çığ',ur:'اوولانچ',id:'Avalanche',hi:'एवलांच'},
+ months:{en:'months to full payoff',ar:'شهرًا للسداد الكامل',fr:'mois pour tout rembourser',es:'meses para pagar todo',tr:'ayda tamamen biter',ur:'مہینے مکمل ادائیگی تک',id:'bulan hingga lunas',hi:'महीने पूर्ण चुकौती तक'},
+ interest:{en:'Total interest',ar:'إجمالي الفوائد',fr:'Intérêts totaux',es:'Interés total',tr:'Toplam faiz',ur:'کل سود',id:'Total bunga',hi:'कुल ब्याज'},
+ faster:{en:'faster by',ar:'أسرع بـ',fr:'plus rapide de',es:'más rápido por',tr:'daha hızlı:',ur:'زیادہ تیز',id:'lebih cepat',hi:'तेज़'},
+ cheaper:{en:'and saves',ar:'وأوفر بـ',fr:'et économise',es:'y ahorra',tr:'ve tasarruf:',ur:'اور بچت',id:'dan hemat',hi:'और बचत'},
+ same:{en:'Both plans are nearly identical for you: pick the one that keeps you motivated.',ar:'الخطتان متقاربتان في حالتك: اختر ما يحفّزك أكثر.',fr:'Les deux plans sont quasi identiques pour vous : choisissez celui qui vous motive.',es:'Ambos planes son casi idénticos para ti: elige el que te motive más.',tr:'İki plan sizin için neredeyse aynı: sizi motive edeni seçin.',ur:'دونوں منصوبے آپ کے لیے تقریباً ایک جیسے ہیں: جو حوصلہ دے وہی چنیں۔',id:'Kedua rencana hampir sama untuk Anda: pilih yang paling memotivasi.',hi:'दोनों योजनाएँ आपके लिए लगभग समान हैं: जो प्रेरित करे वही चुनें।'},
+ m:{en:'months',ar:'شهر',fr:'mois',es:'meses',tr:'ay',ur:'مہینے',id:'bulan',hi:'महीने'},
+ err:{en:"Check the numbers: one debt's minimum does not cover its monthly interest, or fields are missing.",ar:'تحقق من الأرقام: قسط أحد الديون لا يغطي فائدته الشهرية، أو حقول ناقصة.',fr:"Vérifiez les chiffres : le minimum d'une dette ne couvre pas ses intérêts mensuels, ou des champs manquent.",es:'Revisa los números: el mínimo de una deuda no cubre su interés mensual, o faltan campos.',tr:"Sayıları kontrol edin: bir borcun asgari ödemesi aylık faizini karşılamıyor ya da eksik alan var.",ur:'اعداد جانچیں: کسی قرض کی کم از کم قسط اس کے ماہانہ سود کو پوری نہیں کرتی، یا خانے خالی ہیں۔',id:'Periksa angka: pembayaran minimum salah satu utang tidak menutupi bunga bulanannya, atau ada kolom kosong.',hi:'संख्याएँ जांचें: किसी ऋण का न्यूनतम भुगतान उसके मासिक ब्याज को नहीं ढकता, या फ़ील्ड खाली हैं।'},
+ axis:{en:'Total remaining balance over months',ar:'الرصيد الإجمالي المتبقي عبر الأشهر',fr:'Solde total restant au fil des mois',es:'Saldo total restante por mes',tr:'Aylara göre kalan toplam bakiye',ur:'مہینوں کے دوران بقیہ کل رقم',id:'Total saldo tersisa per bulan',hi:'महीनों के दौरान कुल शेष राशि'},
+ legSnow:{en:'Snowball (smallest first)',ar:'كرة الثلج (الأصغر أولاً)',fr:'Boule de neige (la plus petite d\'abord)',es:'Bola de nieve (la menor primero)',tr:'Kartopu (önce en küçük)',ur:'سنو بال (پہلے سب سے چھوٹا)',id:'Snowball (terkecil dulu)',hi:'स्नोबॉल (सबसे छोटा पहले)'},
+ legAval:{en:'Avalanche (highest APR first)',ar:'الانهيار (الأعلى فائدة أولاً)',fr:'Avalanche (taux le plus élevé d\'abord)',es:'Avalancha (mayor tasa primero)',tr:'Çığ (önce en yüksek faiz)',ur:'اوولانچ (پہلے زیادہ شرح)',id:'Avalanche (bunga tertinggi dulu)',hi:'एवलांच (सबसे अधिक ब्याज पहले)'},
+ note:{en:'Simplified educational simulation: fixed monthly interest, no fees or payment changes. Results are approximate, not financial advice.',ar:'محاكاة تعليمية مبسطة: فائدة شهرية ثابتة، بدون رسوم أو تغيّر أقساط. النتائج تقريبية وليست نصيحة مالية.',fr:'Simulation pédagogique simplifiée : intérêts mensuels fixes, sans frais ni changements de paiement. Résultats approximatifs, pas un conseil financier.',es:'Simulación educativa simplificada: interés mensual fijo, sin comisiones ni cambios de pago. Resultados aproximados, no asesoría financiera.',tr:'Basitleştirilmiş eğitim amaçlı simülasyon: sabit aylık faiz, ücret veya ödeme değişikliği yok. Sonuçlar yaklaşıktır, finansal tavsiye değildir.',ur:'آسان تعلیمی نقشہ: مقررہ ماہانہ سود، کوئی فیس یا قسط کی تبدیلی نہیں۔ نتائج تقریبی ہیں، مالی مشورہ نہیں۔',id:'Simulasi edukasi sederhana: bunga bulanan tetap, tanpa biaya atau perubahan pembayaran. Hasil perkiraan, bukan nasihat keuangan.',hi:'सरल शैक्षिक सिम्युलेशन: स्थिर मासिक ब्याज, कोई शुल्क या भुगतान परिवर्तन नहीं। परिणाम अनुमानित हैं, वित्तीय सलाह नहीं।'},
+ footer:{en:'A free tool by Arab Markets - your data stays in your browser',ar:'أداة مجانية من أسواق العرب - بياناتك تبقى في متصفحك',fr:'Un outil gratuit d\'Arab Markets - vos données restent dans votre navigateur',es:'Una herramienta gratuita de Arab Markets - tus datos permanecen en tu navegador',tr:'Arab Markets\'tan ücretsiz bir araç - verileriniz tarayıcınızda kalır',ur:'عرب مارکیٹس کا مفت ٹول - آپ کا ڈیٹا آپ کے براؤزر میں رہتا ہے',id:'Alat gratis dari Arab Markets - data Anda tetap di browser Anda',hi:'Arab Markets का मुफ़्त टूल - आपका डेटा आपके ब्राउज़र में रहता है'},
+ ph:{en:'e.g. Credit card',ar:'مثال: بطاقة ائتمان',fr:'ex. Carte de crédit',es:'ej. Tarjeta de crédito',tr:'örn. Kredi kartı',ur:'مثلاً کریڈٹ کارڈ',id:'mis. Kartu kredit',hi:'जैसे क्रेडिट कार्ड'}
+};
+const CURRENCIES=['USD','EUR','GBP','SAR','AED','EGP','JOD','KWD','QAR','MAD','DZD','TRY','PKR','INR','BDT','IDR','MYR','NGN','KES','PHP','BRL','MXN','CAD','AUD','JPY','CNY'];
+let lang='en';
+function t(k){return I[k][lang]||I[k].en;}
+function setLang(l){
+  lang=l;
+  document.getElementById('langPick').value=l;
+  document.documentElement.lang=l;
+  document.documentElement.dir=RTL.includes(l)?'rtl':'ltr';
+  ['title','debts','name','balance','apr','min','add','extra','currency','calc','results','legSnow','legAval','note','footer'].forEach(k=>{
+    const el=document.getElementById('t_'+k); if(el) el.textContent=t(k);
+  });
+  document.querySelectorAll('#debts .d-n').forEach(el=>el.placeholder=t('ph'));
+  if(document.getElementById('results').style.display==='block') calc();
+}
+function init(){
+  const lp=document.getElementById('langPick');
+  Object.entries(LANGS).forEach(([k,v])=>{const o=document.createElement('option');o.value=k;o.textContent=v;lp.appendChild(o);});
+  lp.value='en';
+  const cs=document.getElementById('currency');
+  CURRENCIES.forEach(c=>{const o=document.createElement('option');o.value=c;o.textContent=c;cs.appendChild(o);});
+  cs.value='USD';
+  setLang('en');
+  addDebt();addDebt();addDebt();
+}
+function addDebt(){
+  const d=document.createElement('div');
+  d.className='debt-grid';
+  d.innerHTML=`<input class="d-n" placeholder="${t('ph')}">
+    <input class="d-b" type="number" min="0" placeholder="10000">
+    <input class="d-a" type="number" min="0" step="0.1" placeholder="18">
+    <input class="d-m" type="number" min="0" placeholder="300">
+    <button class="btn btn-del" onclick="this.parentElement.remove()">✕</button>`;
+  document.getElementById('debts').appendChild(d);
+}
+function readDebts(){
+  const out=[];
+  document.querySelectorAll('#debts .debt-grid').forEach(el=>{
+    const b=parseFloat(el.querySelector('.d-b').value), a=parseFloat(el.querySelector('.d-a').value)||0, m=parseFloat(el.querySelector('.d-m').value);
+    if(b>0 && m>0) out.push({b,apr:a,min:m});
+  });
+  return out;
+}
+function simulate(debts, extra, mode){
+  let ds=debts.map(d=>({...d}));
+  let month=0, totalInterest=0;
+  const series=[ds.reduce((s,d)=>s+d.b,0)];
+  while(ds.some(d=>d.b>0.005) && month<600){
+    month++;
+    let pool=extra;
+    for(const d of ds){
+      if(d.b<=0) continue;
+      const interest=d.b*(d.apr/100/12);
+      d.b+=interest; totalInterest+=interest;
+      const pay=Math.min(d.min, d.b);
+      d.b-=pay;
+    }
+    const alive=ds.filter(d=>d.b>0.005);
+    if(alive.length){
+      alive.sort(mode==='snow' ? (x,y)=>x.b-y.b : (x,y)=>y.apr-x.apr);
+      for(let i=0; pool>0 && i<alive.length; i++){
+        const p=Math.min(pool, alive[i].b);
+        alive[i].b-=p; pool-=p;
+      }
+    }
+    series.push(ds.reduce((s,d)=>s+Math.max(d.b,0),0));
+  }
+  return {months:month, interest:totalInterest, series, ok:month<600};
+}
+function fmt(n){
+  const cur=document.getElementById('currency').value;
+  try{ return new Intl.NumberFormat(LOCALES[lang],{style:'currency',currency:cur,maximumFractionDigits:0}).format(n); }
+  catch(e){ return Math.round(n).toLocaleString()+' '+cur; }
+}
+function fmtN(n){ return new Intl.NumberFormat(LOCALES[lang]).format(Math.round(n)); }
+function calc(){
+  const debts=readDebts();
+  const extra=parseFloat(document.getElementById('extra').value)||0;
+  const res=document.getElementById('results');
+  const bad=debts.some(d=>d.min < d.b*(d.apr/100/12));
+  if(!debts.length || bad){ alert(t('err')); res.style.display='none'; return; }
+  const s=simulate(debts,extra,'snow'), a=simulate(debts,extra,'aval');
+  res.style.display='block';
+  document.getElementById('cardSnow').innerHTML=
+    `<h3>${t('snow')}</h3><div class="big">${fmtN(s.months)} ${t('months')}</div><p>${t('interest')}: ${fmt(s.interest)}</p>`;
+  document.getElementById('cardAval').innerHTML=
+    `<h3>${t('aval')}</h3><div class="big">${fmtN(a.months)} ${t('months')}</div><p>${t('interest')}: ${fmt(a.interest)}</p>`;
+  const w=document.getElementById('winner');
+  const dm=s.months-a.months, di=s.interest-a.interest;
+  if(Math.abs(dm)<=1 && Math.abs(di)<1){ w.textContent=t('same'); }
+  else if(dm>0 || di>0){ w.textContent=`${t('aval')} ${t('faster')} ${fmtN(Math.max(dm,0))} ${t('m')} ${t('cheaper')} ${fmt(Math.max(di,0))}`; }
+  else { w.textContent=`${t('snow')} ${t('faster')} ${fmtN(Math.max(-dm,0))} ${t('m')} ${t('cheaper')} ${fmt(Math.max(-di,0))}`; }
+  drawChart(s.series, a.series);
+  res.scrollIntoView({behavior:'smooth'});
+}
+function drawChart(s1,s2){
+  const svg=document.getElementById('chart');
+  const W=900,H=320,P=50;
+  const maxV=Math.max(...s1,...s2,1), maxM=Math.max(s1.length,s2.length,2);
+  const x=i=>P+ (W-2*P)*i/(maxM-1);
+  const y=v=>H-P-(H-2*P)*v/maxV;
+  const path=ser=>ser.map((v,i)=>(i?'L':'M')+x(i).toFixed(1)+','+y(v).toFixed(1)).join(' ');
+  let grid='';
+  const rtl=RTL.includes(lang);
+  for(let g=0; g<=4; g++){
+    const v=maxV*g/4, yy=y(v);
+    grid+=`<line x1="${P}" y1="${yy}" x2="${W-P}" y2="${yy}" stroke="#eef1f4"/>
+      <text x="${rtl?W-P+8:P-8}" y="${yy+4}" font-size="11" fill="#9ca3af" text-anchor="${rtl?'start':'end'}">${new Intl.NumberFormat(LOCALES[lang],{notation:'compact'}).format(v)}</text>`;
+  }
+  svg.innerHTML=grid+
+    `<text x="${W/2}" y="18" font-size="12" fill="#6b7280" text-anchor="middle">${t('axis')}</text>`+
+    `<path d="${path(s1)}" fill="none" stroke="var(--snow)" stroke-width="3"/>`+
+    `<path d="${path(s2)}" fill="none" stroke="var(--aval)" stroke-width="3" stroke-dasharray="6 4"/>`;
+}
+init();
+</script>
+</body>
+</html>
