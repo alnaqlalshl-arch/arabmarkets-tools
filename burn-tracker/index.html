@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Subscription Burn Tracker</title>
+<style>
+:root{--bg:#faf6f2;--card:#fff;--ink:#2b2420;--muted:#6b7280;--accent:#b45309;--accent-soft:#fbeadd;--line:#eadfd5}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Segoe UI",Tahoma,Arial,sans-serif;background:var(--bg);color:var(--ink);line-height:1.6}
+header{background:var(--accent);color:#fff;padding:14px 20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
+header h1{font-size:19px}
+select.lang-pick{padding:8px 12px;border-radius:20px;border:none;font-weight:700;font-size:13px;cursor:pointer;color:var(--accent);width:auto;max-width:220px}
+main{max-width:860px;margin:20px auto;padding:0 16px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:18px}
+.panel h2{font-size:16px;color:var(--accent);margin-bottom:12px;border-bottom:2px solid var(--accent-soft);padding-bottom:6px}
+label{font-size:12px;font-weight:600;color:#4b4237;display:block;margin-bottom:3px}
+input,select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:14px;font-family:inherit;background:#fff}
+.grid{display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:8px;align-items:end;margin-bottom:8px}
+@media(max-width:600px){.grid{grid-template-columns:1fr 1fr}}
+.btn{border:none;border-radius:8px;padding:9px 16px;font-size:14px;font-weight:700;cursor:pointer}
+.btn-add{background:var(--accent-soft);color:var(--accent)}
+.btn-del{background:#fdecec;color:#b42323;padding:8px 12px}
+.btn-calc{background:var(--accent);color:#fff;width:100%;padding:14px;font-size:16px;margin-top:10px}
+.results{display:none}
+.cards{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-bottom:14px}
+@media(max-width:700px){.cards{grid-template-columns:1fr}}
+.rcard{border-radius:12px;padding:16px;background:var(--accent-soft)}
+.rcard .big{font-size:24px;font-weight:800;color:var(--accent)}
+.rcard p{font-size:13px;color:#4b4237}
+.list-item{display:flex;justify-content:space-between;font-size:13.5px;padding:6px 0;border-bottom:1px dashed var(--line)}
+.note{font-size:12px;color:var(--muted);margin-top:10px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:520px;margin-top:12px}
+@media(max-width:600px){.row2{grid-template-columns:1fr}}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="t_title"></h1>
+  <select class="lang-pick" id="langPick" onchange="setLang(this.value)"></select>
+</header>
+<main>
+  <div class="panel">
+    <h2 id="t_subs"></h2>
+    <div class="grid" style="font-weight:700">
+      <label id="t_name"></label><label id="t_cost"></label><label id="t_cycle"></label><span></span>
+    </div>
+    <div id="subs"></div>
+    <button class="btn btn-add" id="t_add" onclick="addSub()"></button>
+    <div class="row2">
+      <div><label id="t_currency"></label><select id="currency"></select></div>
+    </div>
+    <button class="btn btn-calc" id="t_calc" onclick="calc()"></button>
+  </div>
+
+  <div class="panel results" id="results">
+    <h2 id="t_results"></h2>
+    <div class="cards">
+      <div class="rcard"><p id="t_monthly"></p><div class="big" id="vMonthly"></div></div>
+      <div class="rcard"><p id="t_yearly"></p><div class="big" id="vYearly"></div></div>
+      <div class="rcard"><p id="t_daily"></p><div class="big" id="vDaily"></div></div>
+    </div>
+    <div id="breakdown"></div>
+    <p class="note" id="t_note"></p>
+  </div>
+</main>
+<footer id="t_footer"></footer>
+<script>
+const LANGS={en:'English',ar:'العربية',fr:'Français',es:'Español',tr:'Türkçe',ur:'اردو',id:'Indonesia',hi:'हिन्दी'};
+const RTL=['ar','ur'];
+const LOCALES={en:'en-US',ar:'ar-EG',fr:'fr-FR',es:'es-ES',tr:'tr-TR',ur:'ur-PK',id:'id-ID',hi:'hi-IN'};
+const CURRENCIES=['USD','EUR','GBP','SAR','AED','EGP','JOD','KWD','QAR','MAD','DZD','TRY','PKR','INR','BDT','IDR','MYR','NGN','KES','PHP','BRL','MXN','CAD','AUD','JPY','CNY'];
+const I={
+ title:{en:'Subscription Burn Tracker',ar:'متتبع حرق الاشتراكات',fr:'Suivi des abonnements',es:'Rastreador de suscripciones',tr:'Abonelik Takipçisi',ur:'سبسکرپشن برن ٹریکر',id:'Pelacak Langganan',hi:'सब्सक्रिप्शन बर्न ट्रैकर'},
+ subs:{en:'Your subscriptions',ar:'اشتراكاتك',fr:'Vos abonnements',es:'Tus suscripciones',tr:'Abonelikleriniz',ur:'آپ کی سبسکرپشنز',id:'Langganan Anda',hi:'आपकी सब्सक्रिप्शनें'},
+ name:{en:'Name',ar:'الاسم',fr:'Nom',es:'Nombre',tr:'Ad',ur:'نام',id:'Nama',hi:'नाम'},
+ cost:{en:'Cost',ar:'التكلفة',fr:'Coût',es:'Costo',tr:'Ücret',ur:'لاگت',id:'Biaya',hi:'लागत'},
+ cycle:{en:'Billing',ar:'الدورة',fr:'Facturation',es:'Facturación',tr:'Faturalama',ur:'بلنگ',id:'Penagihan',hi:'बिलिंग'},
+ monthly:{en:'Monthly',ar:'شهري',fr:'Mensuel',es:'Mensual',tr:'Aylık',ur:'ماہانہ',id:'Bulanan',hi:'मासिक'},
+ yearly:{en:'Yearly',ar:'سنوي',fr:'Annuel',es:'Anual',tr:'Yıllık',ur:'سالانہ',id:'Tahunan',hi:'वार्षिक'},
+ add:{en:'+ Add subscription',ar:'+ أضف اشتراكًا',fr:'+ Ajouter un abonnement',es:'+ Añadir suscripción',tr:'+ Abonelik ekle',ur:'+ سبسکرپشن شامل کریں',id:'+ Tambah langganan',hi:'+ सब्सक्रिप्शन जोड़ें'},
+ currency:{en:'Currency',ar:'العملة',fr:'Devise',es:'Moneda',tr:'Para birimi',ur:'کرنسی',id:'Mata uang',hi:'मुद्रा'},
+ calc:{en:'Calculate my burn',ar:'احسب الحرق',fr:'Calculer',es:'Calcular',tr:'Hesapla',ur:'حساب لگائیں',id:'Hitung',hi:'गिनें'},
+ results:{en:'Your subscription burn',ar:'حرق اشتراكاتك',fr:'Votre coût d\'abonnements',es:'Tu gasto en suscripciones',tr:'Abonelik maliyetiniz',ur:'آپ کی سبسکرپشن لاگت',id:'Biaya langganan Anda',hi:'आपकी सब्सक्रिप्शन लागत'},
+ perMonth:{en:'Per month',ar:'شهريًا',fr:'Par mois',es:'Por mes',tr:'Aylık',ur:'ماہانہ',id:'Per bulan',hi:'प्रति माह'},
+ perYear:{en:'Per year',ar:'سنويًا',fr:'Par an',es:'Por año',tr:'Yıllık',ur:'سالانہ',id:'Per tahun',hi:'प्रति वर्ष'},
+ perDay:{en:'Per day',ar:'يوميًا',fr:'Par jour',es:'Por día',tr:'Günlük',ur:'روزانہ',id:'Per hari',hi:'प्रति दिन'},
+ note:{en:'Saved only in your browser (localStorage). Nothing is uploaded. Yearly plans are divided by 12 for the monthly figure.',ar:'تُحفظ في متصفحك فقط (localStorage). لا يُرفع شيء. الخطط السنوية تُقسم على 12 للرقم الشهري.',fr:'Enregistré uniquement dans votre navigateur (localStorage). Rien n\'est téléversé. Les plans annuels sont divisés par 12.',es:'Guardado solo en tu navegador (localStorage). Nada se sube. Los planes anuales se dividen entre 12.',tr:'Yalnızca tarayıcınızda saklanır (localStorage). Hiçbir şey yüklenmez. Yıllık planlar aylık için 12\'ye bölünür.',ur:'صرف آپ کے براؤزر میں محفوظ (localStorage)۔ کچھ اپلوڈ نہیں ہوتا۔ سالانہ پلانز کو ماہانہ کے لیے 12 پر تقسیم کیا جاتا ہے۔',id:'Tersimpan hanya di browser Anda (localStorage). Tidak ada yang diunggah. Paket tahunan dibagi 12 untuk angka bulanan.',hi:'केवल आपके ब्राउज़र में सहेजा गया (localStorage)। कुछ भी अपलोड नहीं होता। वार्षिक योजनाओं को मासिक के लिए 12 से विभाजित किया जाता है।'},
+ footer:{en:'A free tool by Arab Markets - your data stays in your browser',ar:'أداة مجانية من أسواق العرب - بياناتك تبقى في متصفحك',fr:'Un outil gratuit d\'Arab Markets - vos données restent dans votre navigateur',es:'Una herramienta gratuita de Arab Markets - tus datos permanecen en tu navegador',tr:'Arab Markets\'tan ücretsiz bir araç - verileriniz tarayıcınızda kalır',ur:'عرب مارکیٹس کا مفت ٹول - آپ کا ڈیٹا آپ کے براؤزر میں رہتا ہے',id:'Alat gratis dari Arab Markets - data Anda tetap di browser Anda',hi:'Arab Markets का मुफ़्त टूल - आपका डेटा आपके ब्राउज़र में रहता है'},
+ ph:{en:'e.g. Streaming service',ar:'مثال: خدمة بث',fr:'ex. Streaming',es:'ej. Streaming',tr:'örn. Yayın servisi',ur:'مثلاً اسٹریمنگ',id:'mis. Streaming',hi:'जैसे स्ट्रीमिंग'},
+ err:{en:'Add at least one subscription with a cost.',ar:'أضف اشتراكًا واحدًا على الأقل بتكلفة.',fr:'Ajoutez au moins un abonnement avec un coût.',es:'Añade al menos una suscripción con costo.',tr:'Ücreti olan en az bir abonelik ekleyin.',ur:'کم از کم ایک سبسکرپشن لاگت کے ساتھ شامل کریں۔',id:'Tambahkan minimal satu langganan dengan biaya.',hi:'लागत के साथ कम से कम एक सब्सक्रिप्शन जोड़ें।'}
+};
+let lang='en';
+function t(k){return I[k][lang]||I[k].en;}
+function setLang(l){
+  lang=l;
+  document.getElementById('langPick').value=l;
+  document.documentElement.lang=l;
+  document.documentElement.dir=RTL.includes(l)?'rtl':'ltr';
+  ['title','subs','name','cost','cycle','add','currency','calc','results','note','footer'].forEach(k=>{
+    const el=document.getElementById('t_'+k); if(el) el.textContent=t(k);
+  });
+  document.getElementById('t_monthly').textContent=t('perMonth');
+  document.getElementById('t_yearly').textContent=t('perYear');
+  document.getElementById('t_daily').textContent=t('perDay');
+  document.querySelectorAll('#subs .s-n').forEach(el=>el.placeholder=t('ph'));
+  if(document.getElementById('results').style.display==='block') calc();
+}
+function addSub(n,c,cy){
+  const d=document.createElement('div');
+  d.className='grid';
+  d.innerHTML=`<input class="s-n" value="${n||''}" placeholder="${t('ph')}">
+    <input class="s-c" type="number" min="0" step="0.01" value="${c||''}" placeholder="9.99">
+    <select class="s-y"><option value="m"${cy==='m'?' selected':''}>${t('monthly')}</option><option value="y"${cy==='y'?' selected':''}>${t('yearly')}</option></select>
+    <button class="btn btn-del" onclick="this.parentElement.remove();save();">✕</button>`;
+  document.getElementById('subs').appendChild(d);
+  d.querySelectorAll('input,select').forEach(el=>el.addEventListener('input',save));
+}
+function save(){
+  const data=[];
+  document.querySelectorAll('#subs .grid').forEach(el=>{
+    data.push({n:el.querySelector('.s-n').value,c:el.querySelector('.s-c').value,y:el.querySelector('.s-y').value});
+  });
+  try{localStorage.setItem('burnTracker',JSON.stringify(data));}catch(e){}
+}
+function load(){
+  try{
+    const d=JSON.parse(localStorage.getItem('burnTracker')||'[]');
+    if(d.length){d.forEach(x=>addSub(x.n,x.c,x.y));return true;}
+  }catch(e){}
+  return false;
+}
+function fmt(n){
+  const cur=document.getElementById('currency').value;
+  try{ return new Intl.NumberFormat(LOCALES[lang],{style:'currency',currency:cur,maximumFractionDigits:2}).format(n); }
+  catch(e){ return n.toFixed(2)+' '+cur; }
+}
+function calc(){
+  const items=[];
+  document.querySelectorAll('#subs .grid').forEach(el=>{
+    const n=el.querySelector('.s-n').value.trim()||t('name'), c=parseFloat(el.querySelector('.s-c').value)||0, y=el.querySelector('.s-y').value;
+    if(c>0) items.push({n,monthly:y==='y'?c/12:c});
+  });
+  if(!items.length){alert(t('err'));return;}
+  const m=items.reduce((s,x)=>s+x.monthly,0);
+  document.getElementById('vMonthly').textContent=fmt(m);
+  document.getElementById('vYearly').textContent=fmt(m*12);
+  document.getElementById('vDaily').textContent=fmt(m*12/365);
+  items.sort((a,b)=>b.monthly-a.monthly);
+  document.getElementById('breakdown').innerHTML=items.map(x=>
+    `<div class="list-item"><span>${x.n.replace(/</g,'&lt;')}</span><b>${fmt(x.monthly)}</b></div>`).join('');
+  const res=document.getElementById('results');
+  res.style.display='block';
+  res.scrollIntoView({behavior:'smooth'});
+  save();
+}
+function init(){
+  const lp=document.getElementById('langPick');
+  Object.entries(LANGS).forEach(([k,v])=>{const o=document.createElement('option');o.value=k;o.textContent=v;lp.appendChild(o);});
+  lp.value='en';
+  const cs=document.getElementById('currency');
+  CURRENCIES.forEach(c=>{const o=document.createElement('option');o.value=c;o.textContent=c;cs.appendChild(o);});
+  cs.value='USD';
+  setLang('en');
+  if(!load()){addSub();addSub();addSub();}
+}
+init();
+</script>
+</body>
+</html>
