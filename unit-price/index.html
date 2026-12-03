@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Unit Price Comparator</title>
+<style>
+:root{--bg:#f2f6fb;--card:#fff;--ink:#1c2430;--muted:#6b7280;--accent:#0e7490;--accent-soft:#e0f2f7;--line:#dbe5ee}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Segoe UI",Tahoma,Arial,sans-serif;background:var(--bg);color:var(--ink);line-height:1.6}
+header{background:var(--accent);color:#fff;padding:14px 20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
+header h1{font-size:19px}
+select.lang-pick{padding:8px 12px;border-radius:20px;border:none;font-weight:700;font-size:13px;cursor:pointer;color:var(--accent);width:auto;max-width:220px}
+main{max-width:860px;margin:20px auto;padding:0 16px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:18px}
+.panel h2{font-size:16px;color:var(--accent);margin-bottom:12px;border-bottom:2px solid var(--accent-soft);padding-bottom:6px}
+label{font-size:12px;font-weight:600;color:#374151;display:block;margin-bottom:3px}
+input,select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:14px;font-family:inherit;background:#fff}
+.grid{display:grid;grid-template-columns:2fr 1fr 1fr 1fr auto;gap:8px;align-items:end;margin-bottom:8px}
+@media(max-width:650px){.grid{grid-template-columns:1fr 1fr}}
+.btn{border:none;border-radius:8px;padding:9px 16px;font-size:14px;font-weight:700;cursor:pointer}
+.btn-add{background:var(--accent-soft);color:var(--accent)}
+.btn-del{background:#fdecec;color:#b42323;padding:8px 12px}
+.btn-calc{background:var(--accent);color:#fff;width:100%;padding:14px;font-size:16px;margin-top:10px}
+.results{display:none}
+.item{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border:1px solid var(--line);border-radius:10px;margin-bottom:8px;font-size:14px}
+.item.best{border:2px solid #059669;background:#ecfdf5}
+.item .up{font-weight:700;color:var(--accent)}
+.item.best .up{color:#059669}
+.badge{background:#059669;color:#fff;font-size:11px;font-weight:700;border-radius:12px;padding:3px 10px;margin-inline-start:8px}
+.note{font-size:12px;color:var(--muted);margin-top:10px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:520px;margin-top:12px}
+@media(max-width:600px){.row2{grid-template-columns:1fr}}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="t_title"></h1>
+  <select class="lang-pick" id="langPick" onchange="setLang(this.value)"></select>
+</header>
+<main>
+  <div class="panel">
+    <h2 id="t_items"></h2>
+    <div class="grid" style="font-weight:700">
+      <label id="t_name"></label><label id="t_price"></label><label id="t_qty"></label><label id="t_unit"></label><span></span>
+    </div>
+    <div id="items"></div>
+    <button class="btn btn-add" id="t_add" onclick="addItem()"></button>
+    <div class="row2">
+      <div><label id="t_currency"></label><select id="currency"></select></div>
+    </div>
+    <button class="btn btn-calc" id="t_calc" onclick="calc()"></button>
+  </div>
+
+  <div class="panel results" id="results">
+    <h2 id="t_results"></h2>
+    <div id="ranking"></div>
+    <p class="note" id="t_note"></p>
+  </div>
+</main>
+<footer id="t_footer"></footer>
+<script>
+const LANGS={en:'English',ar:'العربية',fr:'Français',es:'Español',tr:'Türkçe',ur:'اردو',id:'Indonesia',hi:'हिन्दी'};
+const RTL=['ar','ur'];
+const LOCALES={en:'en-US',ar:'ar-EG',fr:'fr-FR',es:'es-ES',tr:'tr-TR',ur:'ur-PK',id:'id-ID',hi:'hi-IN'};
+const CURRENCIES=['USD','EUR','GBP','SAR','AED','EGP','JOD','KWD','QAR','MAD','DZD','TRY','PKR','INR','BDT','IDR','MYR','NGN','KES','PHP','BRL','MXN','CAD','AUD','JPY','CNY'];
+const UNITS=['piece','g','kg','ml','l','oz','lb'];
+const I={
+ title:{en:'Unit Price Comparator',ar:'مقارن سعر الوحدة',fr:'Comparateur de prix unitaire',es:'Comparador de precio unitario',tr:'Birim Fiyat Karşılaştırıcı',ur:'فی یونٹ قیمت کا موازنہ',id:'Pembanding Harga Satuan',hi:'यूनिट मूल्य तुलनाकर्ता'},
+ items:{en:'Products to compare',ar:'المنتجات للمقارنة',fr:'Produits à comparer',es:'Productos a comparar',tr:'Karşılaştırılacak ürünler',ur:'موازنہ کے لیے مصنوعات',id:'Produk untuk dibandingkan',hi:'तुलना के लिए उत्पाद'},
+ name:{en:'Name',ar:'الاسم',fr:'Nom',es:'Nombre',tr:'Ad',ur:'نام',id:'Nama',hi:'नाम'},
+ price:{en:'Price',ar:'السعر',fr:'Prix',es:'Precio',tr:'Fiyat',ur:'قیمت',id:'Harga',hi:'कीमत'},
+ qty:{en:'Quantity',ar:'الكمية',fr:'Quantité',es:'Cantidad',tr:'Miktar',ur:'مقدار',id:'Jumlah',hi:'मात्रा'},
+ unit:{en:'Unit',ar:'الوحدة',fr:'Unité',es:'Unidad',tr:'Birim',ur:'اکائی',id:'Satuan',hi:'इकाई'},
+ add:{en:'+ Add product',ar:'+ أضف منتجًا',fr:'+ Ajouter un produit',es:'+ Añadir producto',tr:'+ Ürün ekle',ur:'+ مصنوعات شامل کریں',id:'+ Tambah produk',hi:'+ उत्पाद जोड़ें'},
+ currency:{en:'Currency',ar:'العملة',fr:'Devise',es:'Moneda',tr:'Para birimi',ur:'کرنسی',id:'Mata uang',hi:'मुद्रा'},
+ calc:{en:'Compare unit prices',ar:'قارن أسعار الوحدة',fr:'Comparer les prix unitaires',es:'Comparar precios unitarios',tr:'Birim fiyatları karşılaştır',ur:'فی یونٹ قیمتوں کا موازنہ کریں',id:'Bandingkan harga satuan',hi:'यूनिट मूल्यों की तुलना करें'},
+ results:{en:'Cheapest per unit first',ar:'الأرخص للوحدة أولاً',fr:'Le moins cher par unité d\'abord',es:'El más barato por unidad primero',tr:'Birim başına en ucuz önce',ur:'فی یونٹ سب سے سستا پہلے',id:'Termurah per satuan dulu',hi:'प्रति यूनिट सबसे सस्ता पहले'},
+ best:{en:'BEST VALUE',ar:'الأفضل قيمة',fr:'MEILLEURE AFFAIRE',es:'MEJOR VALOR',tr:'EN İYİ FIRSAT',ur:'بہترین قیمت',id:'PALING HEMAT',hi:'सबसे अच्छा सौदा'},
+ per:{en:'per',ar:'لكل',fr:'par',es:'por',tr:'birim',ur:'فی',id:'per',hi:'प्रति'},
+ piece:{en:'piece',ar:'قطعة',fr:'pièce',es:'pieza',tr:'adet',ur:'عدد',id:'buah',hi:'नग'},
+ mixWarn:{en:'Note: some products use different units - convert to the same unit for a fair comparison.',ar:'تنبيه: بعض المنتجات بوحدات مختلفة - حوّلها لنفس الوحدة لمقارنة عادلة.',fr:'Remarque : certains produits utilisent des unités différentes - convertissez-les pour une comparaison équitable.',es:'Nota: algunos productos usan unidades distintas - conviértelas para una comparación justa.',tr:'Not: bazı ürünler farklı birimlerde - adil karşılaştırma için aynı birime çevirin.',ur:'نوٹ: کچھ مصنوعات مختلف اکائیوں میں ہیں - منصفانہ موازنہ کے لیے ایک ہی اکائی میں بدلیں۔',id:'Catatan: beberapa produk memakai satuan berbeda - samakan satuannya untuk perbandingan yang adil.',hi:'नोट: कुछ उत्पाद अलग इकाइयों में हैं - उचित तुलना के लिए एक ही इकाई में बदलें।'},
+ err:{en:'Add at least two products with price and quantity.',ar:'أضف منتجين على الأقل بسعر وكمية.',fr:'Ajoutez au moins deux produits avec prix et quantité.',es:'Añade al menos dos productos con precio y cantidad.',tr:'Fiyat ve miktarı olan en az iki ürün ekleyin.',ur:'کم از کم دو مصنوعات قیمت اور مقدار کے ساتھ شامل کریں۔',id:'Tambahkan minimal dua produk dengan harga dan jumlah.',hi:'कीमत और मात्रा के साथ कम से कम दो उत्पाद जोड़ें।'},
+ footer:{en:'A free tool by Arab Markets - your data stays in your browser',ar:'أداة مجانية من أسواق العرب - بياناتك تبقى في متصفحك',fr:'Un outil gratuit d\'Arab Markets - vos données restent dans votre navigateur',es:'Una herramienta gratuita de Arab Markets - tus datos permanecen en tu navegador',tr:'Arab Markets\'tan ücretsiz bir araç - verileriniz tarayıcınızda kalır',ur:'عرب مارکیٹس کا مفت ٹول - آپ کا ڈیٹا آپ کے براؤزر میں رہتا ہے',id:'Alat gratis dari Arab Markets - data Anda tetap di browser Anda',hi:'Arab Markets का मुफ़्त टूल - आपका डेटा आपके ब्राउज़र में रहता है'},
+ ph:{en:'e.g. Rice 5kg bag',ar:'مثال: كيس أرز 5 كجم',fr:'ex. Sac de riz 5kg',es:'ej. Bolsa de arroz 5kg',tr:'örn. 5kg pirinç paketi',ur:'مثلاً چاول 5 کلو تھیلا',id:'mis. Beras 5kg',hi:'जैसे चावल 5kg पैकेट'}
+};
+let lang='en';
+function t(k){return I[k][lang]||I[k].en;}
+function unitLabel(u){return u==='piece'?t('piece'):u;}
+function setLang(l){
+  lang=l;
+  document.getElementById('langPick').value=l;
+  document.documentElement.lang=l;
+  document.documentElement.dir=RTL.includes(l)?'rtl':'ltr';
+  ['title','items','name','price','qty','unit','add','currency','calc','results','footer'].forEach(k=>{
+    const el=document.getElementById('t_'+k); if(el) el.textContent=t(k);
+  });
+  document.getElementById('t_note').textContent=t('mixWarn');
+  document.querySelectorAll('#items .i-n').forEach(el=>el.placeholder=t('ph'));
+  if(document.getElementById('results').style.display==='block') calc();
+}
+function addItem(n,p,q,u){
+  const d=document.createElement('div');
+  d.className='grid';
+  const opts=UNITS.map(x=>`<option value="${x}"${u===x?' selected':''}>${x}</option>`).join('');
+  d.innerHTML=`<input class="i-n" value="${n||''}" placeholder="${t('ph')}">
+    <input class="i-p" type="number" min="0" step="0.01" value="${p||''}" placeholder="12.50">
+    <input class="i-q" type="number" min="0" step="0.01" value="${q||''}" placeholder="500">
+    <select class="i-u">${opts}</select>
+    <button class="btn btn-del" onclick="this.parentElement.remove()">✕</button>`;
+  document.getElementById('items').appendChild(d);
+}
+function fmt(n,maxD){
+  const cur=document.getElementById('currency').value;
+  try{ return new Intl.NumberFormat(LOCALES[lang],{style:'currency',currency:cur,maximumFractionDigits:maxD}).format(n); }
+  catch(e){ return n.toFixed(maxD)+' '+cur; }
+}
+function calc(){
+  const FACTOR={piece:1,g:1,kg:1000,oz:28.3495,lb:453.592,ml:1,l:1000};
+  const BASE={piece:'piece',g:'g',kg:'g',oz:'g',lb:'g',ml:'ml',l:'ml'};
+  const items=[];
+  document.querySelectorAll('#items .grid').forEach(el=>{
+    const n=el.querySelector('.i-n').value.trim()||t('name'),
+          p=parseFloat(el.querySelector('.i-p').value)||0,
+          q=parseFloat(el.querySelector('.i-q').value)||0,
+          u=el.querySelector('.i-u').value;
+    if(p>0&&q>0) items.push({n,p,q,u,up:p/(q*FACTOR[u]),bu:BASE[u]});
+  });
+  if(items.length<2){alert(t('err'));return;}
+  items.sort((a,b)=>a.up-b.up);
+  const families={piece:['piece'],mass:['g','kg','oz','lb'],vol:['ml','l']};
+  const famOf=u=>Object.keys(families).find(f=>families[f].includes(u));
+  const present=[...new Set(items.map(i=>famOf(i.u)))];
+  document.getElementById('t_note').style.display=present.length>1?'block':'none';
+  document.getElementById('ranking').innerHTML=items.map((x,i)=>
+    `<div class="item${i===0?' best':''}">
+      <span>${x.n.replace(/</g,'&lt;')} <small style="color:var(--muted)">(${fmt(x.p,2)} / ${new Intl.NumberFormat(LOCALES[lang]).format(x.q)} ${unitLabel(x.u)})</small>${i===0?`<span class="badge">${t('best')}</span>`:''}</span>
+      <span class="up">${fmt(x.up,x.up<1?4:2)} ${t('per')} ${unitLabel(x.bu)}</span>
+    </div>`).join('');
+  const res=document.getElementById('results');
+  res.style.display='block';
+  res.scrollIntoView({behavior:'smooth'});
+}
+function init(){
+  const lp=document.getElementById('langPick');
+  Object.entries(LANGS).forEach(([k,v])=>{const o=document.createElement('option');o.value=k;o.textContent=v;lp.appendChild(o);});
+  lp.value='en';
+  const cs=document.getElementById('currency');
+  CURRENCIES.forEach(c=>{const o=document.createElement('option');o.value=c;o.textContent=c;cs.appendChild(o);});
+  cs.value='USD';
+  setLang('en');
+  addItem();addItem();addItem();
+}
+init();
+</script>
+</body>
+</html>
