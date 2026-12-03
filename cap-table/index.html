@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cap Table Lite - Equity Dilution Calculator</title>
+<style>
+:root{--bg:#f3f7f5;--card:#fff;--ink:#1e2b26;--muted:#6b7280;--accent:#047857;--accent-soft:#e0f2ec;--line:#dde7e2}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"Segoe UI",Tahoma,Arial,sans-serif;background:var(--bg);color:var(--ink);line-height:1.6}
+header{background:var(--accent);color:#fff;padding:14px 20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
+header h1{font-size:19px}
+select.lang-pick{padding:8px 12px;border-radius:20px;border:none;font-weight:700;font-size:13px;cursor:pointer;color:var(--accent);width:auto;max-width:220px}
+main{max-width:1000px;margin:20px auto;padding:0 16px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:18px}
+.panel h2{font-size:16px;color:var(--accent);margin-bottom:12px;border-bottom:2px solid var(--accent-soft);padding-bottom:6px}
+label{font-size:12px;font-weight:600;color:#374151;display:block;margin-bottom:3px}
+input{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:14px;font-family:inherit}
+.f-grid{display:grid;grid-template-columns:2fr 1fr auto;gap:8px;align-items:end;margin-bottom:8px}
+.r-grid{display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:8px;align-items:end;margin-bottom:8px}
+@media(max-width:600px){.f-grid,.r-grid{grid-template-columns:1fr 1fr}}
+.btn{border:none;border-radius:8px;padding:9px 16px;font-size:14px;font-weight:700;cursor:pointer}
+.btn-add{background:var(--accent-soft);color:var(--accent)}
+.btn-del{background:#fdecec;color:#b42323;padding:8px 12px}
+.btn-calc{background:var(--accent);color:#fff;width:100%;padding:14px;font-size:16px;margin-top:10px}
+.results{display:none;overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:8px;min-width:600px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:start;white-space:nowrap}
+th{background:var(--accent-soft)}
+td.pct{font-weight:700;color:var(--accent)}
+tr.total td{background:#f8faf9;font-weight:700}
+.note{font-size:12px;color:var(--muted);margin-top:10px}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="t_title"></h1>
+  <select class="lang-pick" id="langPick" onchange="setLang(this.value)"></select>
+</header>
+<main>
+  <div class="panel">
+    <h2 id="t_founders"></h2>
+    <div class="f-grid" style="font-weight:700">
+      <label id="t_name"></label><label id="t_shares"></label><span></span>
+    </div>
+    <div id="founders"></div>
+    <button class="btn btn-add" id="t_addF" onclick="addFounder()"></button>
+  </div>
+
+  <div class="panel">
+    <h2 id="t_rounds"></h2>
+    <div class="r-grid" style="font-weight:700">
+      <label id="t_rname"></label><label id="t_investor"></label><label id="t_pool"></label><span></span>
+    </div>
+    <div id="rounds"></div>
+    <button class="btn btn-add" id="t_addR" onclick="addRound()"></button>
+    <button class="btn btn-calc" id="t_calc" onclick="calc()"></button>
+  </div>
+
+  <div class="panel results" id="results">
+    <h2 id="t_results"></h2>
+    <table id="tbl"></table>
+    <p class="note" id="t_note"></p>
+  </div>
+</main>
+<footer id="t_footer"></footer>
+<script>
+const LANGS={en:'English',ar:'العربية',fr:'Français',es:'Español',tr:'Türkçe',ur:'اردو',id:'Indonesia',hi:'हिन्दी'};
+const RTL=['ar','ur'];
+const LOCALES={en:'en-US',ar:'ar-EG',fr:'fr-FR',es:'es-ES',tr:'tr-TR',ur:'ur-PK',id:'id-ID',hi:'hi-IN'};
+const I={
+ title:{en:'Cap Table Lite - Equity Dilution Calculator',ar:'كاب تيبل لايت - حاسبة تخفيف الملكية',fr:'Cap Table Lite - Calculateur de dilution',es:'Cap Table Lite - Calculadora de dilución',tr:'Cap Table Lite - Hisse Sulandırma Hesaplayıcı',ur:'کیپ ٹیبل لائٹ - حصص کی کمی کیلکولیٹر',id:'Cap Table Lite - Kalkulator Dilusi Ekuitas',hi:'कैप टेबल लाइट - इक्विटी डिल्यूशन कैलकुलेटर'},
+ founders:{en:'Founders (starting ownership)',ar:'المؤسسون (الملكية الأولى)',fr:'Fondateurs (parts initiales)',es:'Fundadores (participación inicial)',tr:'Kurucular (başlangıç payı)',ur:'بانی (ابتدائی حصص)',id:'Pendiri (kepemilikan awal)',hi:'संस्थापक (प्रारंभिक स्वामित्व)'},
+ name:{en:'Name',ar:'الاسم',fr:'Nom',es:'Nombre',tr:'Ad',ur:'نام',id:'Nama',hi:'नाम'},
+ shares:{en:'Shares',ar:'الأسهم',fr:'Actions',es:'Acciones',tr:'Hisse',ur:'حصص',id:'Saham',hi:'शेयर'},
+ addF:{en:'+ Add founder',ar:'+ أضف مؤسسًا',fr:'+ Ajouter un fondateur',es:'+ Añadir fundador',tr:'+ Kurucu ekle',ur:'+ بانی شامل کریں',id:'+ Tambah pendiri',hi:'+ संस्थापक जोड़ें'},
+ rounds:{en:'Funding rounds (in order)',ar:'جولات التمويل (بالترتيب)',fr:'Tours de financement (dans l\'ordre)',es:'Rondas de financiación (en orden)',tr:'Yatırım turları (sırayla)',ur:'فنڈنگ راؤنڈز (ترتیب سے)',id:'Putaran pendanaan (berurutan)',hi:'फंडिंग राउंड (क्रम से)'},
+ rname:{en:'Round name',ar:'اسم الجولة',fr:'Nom du tour',es:'Nombre de la ronda',tr:'Tur adı',ur:'راؤنڈ کا نام',id:'Nama putaran',hi:'राउंड का नाम'},
+ investor:{en:'New investor shares',ar:'أسهم المستثمر الجديدة',fr:'Actions du nouvel investisseur',es:'Acciones del nuevo inversor',tr:'Yeni yatırımcı hisseleri',ur:'نئے سرمایہ کار کے حصص',id:'Saham investor baru',hi:'नए निवेशक के शेयर'},
+ pool:{en:'New option pool shares',ar:'أسهم مجمع الخيارات الجديدة',fr:'Actions du pool d\'options',es:'Acciones del pool de opciones',tr:'Yeni opsiyon havuzu hisseleri',ur:'نئے آپشن پول کے حصص',id:'Saham pool opsi baru',hi:'नए ऑप्शन पूल के शेयर'},
+ addR:{en:'+ Add round',ar:'+ أضف جولة',fr:'+ Ajouter un tour',es:'+ Añadir ronda',tr:'+ Tur ekle',ur:'+ راؤنڈ شامل کریں',id:'+ Tambah putaran',hi:'+ राउंड जोड़ें'},
+ calc:{en:'Calculate dilution',ar:'احسب التخفيف',fr:'Calculer la dilution',es:'Calcular dilución',tr:'Sulandırmayı hesapla',ur:'کمی کا حساب لگائیں',id:'Hitung dilusi',hi:'डिल्यूशन निकालें'},
+ results:{en:'Ownership after each round (%)',ar:'الملكية بعد كل جولة (%)',fr:'Parts après chaque tour (%)',es:'Participación tras cada ronda (%)',tr:'Her turdan sonra ortaklık (%)',ur:'ہر راؤنڈ کے بعد حصص (%)',id:'Kepemilikan setelah tiap putaran (%)',hi:'प्रत्येक राउंड के बाद स्वामित्व (%)'},
+ stakeholder:{en:'Stakeholder',ar:'الطرف',fr:'Partie',es:'Parte',tr:'Taraf',ur:'فریق',id:'Pihak',hi:'पक्ष'},
+ initial:{en:'Start',ar:'البداية',fr:'Début',es:'Inicio',tr:'Başlangıç',ur:'آغاز',id:'Awal',hi:'शुरुआत'},
+ poolName:{en:'Option pool',ar:'مجمع الخيارات',fr:'Pool d\'options',es:'Pool de opciones',tr:'Opsiyon havuzu',ur:'آپشن پول',id:'Pool opsi',hi:'ऑप्शन पूल'},
+ investorName:{en:'Investor',ar:'مستثمر',fr:'Investisseur',es:'Inversor',tr:'Yatırımcı',ur:'سرمایہ کار',id:'Investor',hi:'निवेशक'},
+ total:{en:'Total',ar:'المجموع',fr:'Total',es:'Total',tr:'Toplam',ur:'کل',id:'Total',hi:'कुल'},
+ err:{en:'Add at least one founder with shares.',ar:'أضف مؤسسًا واحدًا على الأقل بعدد أسهم.',fr:'Ajoutez au moins un fondateur avec des actions.',es:'Añade al menos un fundador con acciones.',tr:'Hissesi olan en az bir kurucu ekleyin.',ur:'کم از کم ایک بانی حصص کے ساتھ شامل کریں۔',id:'Tambahkan minimal satu pendiri dengan saham.',hi:'शेयरों के साथ कम से कम एक संस्थापक जोड़ें।'},
+ note:{en:'Simplified model: rounds add new shares (dilution only, no convertible notes or price per share). Educational, not legal or financial advice.',ar:'نموذج مبسّط: الجولات تضيف أسهمًا جديدة (تخفيف فقط، بدون سندات قابلة للتحويل أو سعر للسهم). تعليمي وليس نصيحة قانونية أو مالية.',fr:'Modèle simplifié : chaque tour ajoute de nouvelles actions (dilution seule, sans convertibles ni prix par action). Éducatif, pas un conseil juridique ou financier.',es:'Modelo simplificado: las rondas añaden acciones nuevas (solo dilución, sin convertibles ni precio por acción). Educativo, no asesoría legal ni financiera.',tr:'Basit model: turlar yeni hisse ekler (sadece sulandırma, dönüştürülebilir senet veya hisse fiyatı yok). Eğitim amaçlıdır, hukuki veya finansal tavsiye değildir.',ur:'آسان ماڈل: راؤنڈز نئے حصص شامل کرتے ہیں (صرف کمی، کنورٹیبل نوٹ یا فی حصص قیمت نہیں)۔ تعلیمی ہے، قانونی یا مالی مشورہ نہیں۔',id:'Model sederhana: putaran menambah saham baru (hanya dilusi, tanpa convertible note atau harga per saham). Edukatif, bukan nasihat hukum atau keuangan.',hi:'सरल मॉडल: राउंड नए शेयर जोड़ते हैं (केवल डिल्यूशन, कोई कन्वर्टिबल नोट या प्रति शेयर मूल्य नहीं)। शैक्षिक, कानूनी या वित्तीय सलाह नहीं।'},
+ footer:{en:'A free tool by Arab Markets - your data stays in your browser',ar:'أداة مجانية من أسواق العرب - بياناتك تبقى في متصفحك',fr:'Un outil gratuit d\'Arab Markets - vos données restent dans votre navigateur',es:'Una herramienta gratuita de Arab Markets - tus datos permanecen en tu navegador',tr:'Arab Markets\'tan ücretsiz bir araç - verileriniz tarayıcınızda kalır',ur:'عرب مارکیٹس کا مفت ٹول - آپ کا ڈیٹا آپ کے براؤزر میں رہتا ہے',id:'Alat gratis dari Arab Markets - data Anda tetap di browser Anda',hi:'Arab Markets का मुफ़्त टूल - आपका डेटा आपके ब्राउज़र में रहता है'}
+};
+let lang='en';
+function t(k){return I[k][lang]||I[k].en;}
+function setLang(l){
+  lang=l;
+  document.getElementById('langPick').value=l;
+  document.documentElement.lang=l;
+  document.documentElement.dir=RTL.includes(l)?'rtl':'ltr';
+  ['title','founders','name','shares','addF','rounds','rname','investor','pool','addR','calc','results','note','footer'].forEach(k=>{
+    const el=document.getElementById('t_'+k); if(el) el.textContent=t(k);
+  });
+}
+function addFounder(n,s){
+  const d=document.createElement('div');
+  d.className='f-grid';
+  d.innerHTML=`<input class="f-n" value="${n||''}" placeholder="${t('name')}"><input class="f-s" type="number" min="0" value="${s||''}" placeholder="500000"><button class="btn btn-del" onclick="this.parentElement.remove()">✕</button>`;
+  document.getElementById('founders').appendChild(d);
+}
+function addRound(n,i,p){
+  const d=document.createElement('div');
+  d.className='r-grid';
+  d.innerHTML=`<input class="r-n" value="${n||''}" placeholder="Seed"><input class="r-i" type="number" min="0" value="${i||''}" placeholder="200000"><input class="r-p" type="number" min="0" value="${p||''}" placeholder="100000"><button class="btn btn-del" onclick="this.parentElement.remove()">✕</button>`;
+  document.getElementById('rounds').appendChild(d);
+}
+function fmtPct(x){return new Intl.NumberFormat(LOCALES[lang],{maximumFractionDigits:2}).format(x)+'%';}
+function calc(){
+  const stake=[];
+  document.querySelectorAll('#founders .f-grid').forEach(el=>{
+    const n=el.querySelector('.f-n').value.trim()||t('name'), s=parseFloat(el.querySelector('.f-s').value)||0;
+    if(s>0) stake.push({name:n,shares:s});
+  });
+  if(!stake.length){alert(t('err'));return;}
+  const rounds=[];
+  document.querySelectorAll('#rounds .r-grid').forEach((el,idx)=>{
+    const n=el.querySelector('.r-n').value.trim()||('Round '+(idx+1));
+    const i=parseFloat(el.querySelector('.r-i').value)||0, p=parseFloat(el.querySelector('.r-p').value)||0;
+    if(i>0||p>0) rounds.push({name:n,investor:i,pool:p});
+  });
+  // snapshots: column 0 = initial, then after each round
+  const snapshots=[stake.map(s=>({name:s.name,shares:s.shares}))];
+  let cur=stake.map(s=>({...s}));
+  rounds.forEach((r,idx)=>{
+    cur=cur.map(s=>({...s}));
+    if(r.investor>0) cur.push({name:r.name+' - '+t('investorName'),shares:r.investor});
+    if(r.pool>0){
+      const existing=cur.find(s=>s.poolKey);
+      if(existing) existing.shares+=r.pool; else cur.push({name:t('poolName'),shares:r.pool,poolKey:true});
+    }
+    snapshots.push(cur.map(s=>({name:s.name,shares:s.shares})));
+  });
+  // collect all names
+  const names=[]; snapshots.forEach(snap=>snap.forEach(s=>{if(!names.includes(s.name))names.push(s.name);}));
+  let html=`<tr><th>${t('stakeholder')}</th><th>${t('initial')}</th>`+rounds.map(r=>`<th>${r.name}</th>`).join('')+'</tr>';
+  names.forEach(nm=>{
+    html+=`<tr><td>${nm.replace(/</g,'&lt;')}</td>`;
+    snapshots.forEach(snap=>{
+      const s=snap.find(x=>x.name===nm);
+      const total=snap.reduce((a,x)=>a+x.shares,0);
+      html+=s?`<td class="pct">${fmtPct(s.shares/total*100)}</td>`:'<td>—</td>';
+    });
+    html+='</tr>';
+  });
+  html+=`<tr class="total"><td>${t('total')}</td>`+snapshots.map(()=>'<td class="pct">100%</td>').join('')+'</tr>';
+  document.getElementById('tbl').innerHTML=html;
+  const res=document.getElementById('results');
+  res.style.display='block';
+  res.scrollIntoView({behavior:'smooth'});
+}
+function init(){
+  const lp=document.getElementById('langPick');
+  Object.entries(LANGS).forEach(([k,v])=>{const o=document.createElement('option');o.value=k;o.textContent=v;lp.appendChild(o);});
+  lp.value='en';
+  setLang('en');
+  addFounder();addFounder();addRound();
+}
+init();
+</script>
+</body>
+</html>
